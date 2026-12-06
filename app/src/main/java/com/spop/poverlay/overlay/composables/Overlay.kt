@@ -88,6 +88,8 @@ fun Overlay(
     fingerAtEdgeCallback: (Float) -> Unit = {},
     ftpWattsFlow: StateFlow<Int?>? = null,
     showPowerZonesWhenExpandedFlow: StateFlow<Boolean>? = null,
+    simulationResistanceTarget: StateFlow<Int?>? = null,
+    simulationVirtualSpeedMph: StateFlow<Float?>? = null,
 ) {
     val displayedPower by sensorViewModel.powerDisplay.collectAsState()
     val powerWatts = remember(displayedPower.watts) {
@@ -124,8 +126,12 @@ fun Overlay(
     val rampLabel by sensorViewModel.rampRateLabel.collectAsState(initial = null)
     val rpm by sensorViewModel.rpmValue.collectAsState(initial = SensorValuePlaceholderText)
     val resistance by sensorViewModel.resistanceValue.collectAsState(initial = SensorValuePlaceholderText)
-    val speed by sensorViewModel.speedValue.collectAsState(initial = SensorValuePlaceholderText)
+    val resistanceTargetLabel = simulationResistanceTarget?.collectAsState()?.value?.let { "Sim Target $it" }
+    val measuredSpeed by sensorViewModel.speedValue.collectAsState(initial = SensorValuePlaceholderText)
     val speedLabel by sensorViewModel.speedLabel.collectAsState(initial = "")
+    val virtualSpeedMph = if (showSpeed) simulationVirtualSpeedMph?.collectAsState()?.value else null
+    val speed = virtualSpeedMph?.let { sensorViewModel.formatSpeed(it, inMph = speedLabel != "kph") } ?: measuredSpeed
+    val showSimSpeed = virtualSpeedMph != null
     val incline by sensorViewModel.inclineValue.collectAsState(initial = SensorValuePlaceholderText)
     val calories by sensorViewModel.caloriesValue.collectAsStateWithLifecycle(initialValue = SensorValuePlaceholderText)
     val heartRate by HeartRateManager.heartRate.collectAsStateWithLifecycle(initialValue = null)
@@ -192,7 +198,8 @@ fun Overlay(
     val ftpWatts = ftpWattsFlow?.collectAsState()?.value?.takeIf { showPowerCard && !isTread }
     val showPowerZonesWhenExpanded = showPowerZonesWhenExpandedFlow?.collectAsState()?.value ?: true
     val expandedFtpWatts = if (showPowerZonesWhenExpanded) ftpWatts else null
-    val contentHeight = height + (if (powerComparison != null) 14.dp else 0.dp) +
+    val hasSecondaryReadout = powerComparison != null || (showResistanceCard && resistanceTargetLabel != null)
+    val contentHeight = height + (if (hasSecondaryReadout) 14.dp else 0.dp) +
         (if (expandedFtpWatts != null) PowerZoneBarHeight else 0.dp)
     val currentPowerZone = if (ftpWatts != null && powerWatts != null && (minimized || showPowerZonesWhenExpanded)) {
         remember(powerWatts, ftpWatts) { powerZone(powerWatts, ftpWatts) }
@@ -262,7 +269,9 @@ fun Overlay(
             timerLabel = timerLabel,
             cadenceLabel = rpm,
             speedLabel = speed,
+            showSimSpeed = showSimSpeed,
             resistanceLabel = resistance,
+            resistanceTargetLabel = resistanceTargetLabel,
             inclineLabel = incline,
             heartRateLabel = heartRate?.toString() ?: SensorValuePlaceholderText,
             showPowerField = showPowerCard,
@@ -340,8 +349,10 @@ fun Overlay(
                         currentGraph = currentGraph,
                         selectedMetric = selectedMetric,
                         resistance = resistance,
+                        resistanceTargetLabel = resistanceTargetLabel,
                         speed = speed,
                         speedLabel = speedLabel,
+                        showSimSpeed = showSimSpeed,
                         heartRate = heartRate?.toString() ?: SensorValuePlaceholderText,
                         heartRateColor = heartRateColor,
                         heartRateZoneBands = heartRateZoneBands,
@@ -475,9 +486,11 @@ fun Overlay(
                 powerSourceLabel = if (displayedPower.source == com.spop.poverlay.sensor.power.DisplayPowerSource.Corrected) powerSource else null,
                 cadenceLabel = rpm,
                 resistanceLabel = resistance,
+                resistanceTargetLabel = resistanceTargetLabel,
                 inclineLabel = incline,
                 speedLabel = speed,
                 speedUnit = speedLabel,
+                showSimSpeed = showSimSpeed,
                 heartRateLabel = heartRate?.toString() ?: SensorValuePlaceholderText,
                 heartRateColor = heartRateColor,
                 caloriesLabel = calories,

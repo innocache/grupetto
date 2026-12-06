@@ -75,7 +75,9 @@ fun OverlayMainContent(
         showCaloriesCard: Boolean = true,
         showChart: Boolean = true,
         powerComparison: String? = null,
-        powerSourceLabel: String = if (powerComparison != null) "External" else "Power"
+        powerSourceLabel: String = if (powerComparison != null) "External" else "Power",
+        resistanceTargetLabel: String? = null,
+        showSimSpeed: Boolean = false,
 ) {
 
     val chartColor =
@@ -181,6 +183,7 @@ fun OverlayMainContent(
         StatCard(
                 name = "Resistance",
                 value = resistance,
+                secondaryValue = resistanceTargetLabel,
                 unit = "%",
                 modifier = statCardModifier,
                 iconDrawable = R.drawable.ic_resistance,
@@ -194,7 +197,7 @@ fun OverlayMainContent(
 
     val speedCard = @Composable {
         StatCard(
-                name = "Speed",
+                name = if (showSimSpeed) "Sim Speed" else "Speed",
                 value = speed,
                 unit = speedLabel,
                 modifier = statCardModifier,
