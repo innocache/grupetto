@@ -120,6 +120,16 @@ class BleServer(
     val dirConStatus get() = dirConServer.status
     val supportsManualSimulationGuidance get() = manualSimulationGuidance != null
     val manualSimulationResistanceTarget get() = manualSimulationGuidance?.target
+    val manualSimulationVirtualSpeedMph get() = manualSimulationGuidance?.virtualSpeedMph
+
+    fun setManualSimulationShowSpeed(shown: Boolean) {
+        manualSimulationGuidance?.setShowSpeed(shown)
+    }
+
+    fun setManualSimulationMassKg(kg: Int) {
+        manualSimulationGuidance?.setMassKg(kg)
+    }
+
     fun setManualSimulationBaseline(level: Int) {
         manualSimulationGuidance?.setBaseline(level)
     }
@@ -1430,9 +1440,18 @@ class BleServer(
                                                     inclineBuffer.clear()
                                                 }
                             }
+                    val latestPower = buffers?.power?.lastOrNull { it.isFinite() }
                     if (manualSimulationGuidance?.enabled == true) {
                         synchronized(this@BleServer) {
-                            if (isActive) manualSimulationGuidance.updateResistance(buffers?.resistance?.lastOrNull())
+                            if (isActive) {
+                                manualSimulationGuidance.updateResistance(buffers?.resistance?.lastOrNull())
+                                manualSimulationGuidance.updateSpeed(
+                                    buffers?.cadence?.lastOrNull(),
+                                    buffers?.speed?.lastOrNull(),
+                                    latestPower,
+                                    timeProvider.elapsedRealtime(),
+                                )
+                            }
                         }
                     }
                     buffers?.let { data ->
@@ -1442,7 +1461,7 @@ class BleServer(
 
                         val sCadence = smoothCadence(rCadence)
                         // Power is already selected/averaged with the overlay. Never filter it a second time.
-                        val sPower = data.power.lastOrNull { it.isFinite() } ?: 0f
+                        val sPower = latestPower ?: 0f
                         val sSpeedMph = smoothSpeed(rSpeedMph)
                         // Resistance is a discrete setting, already spike-filtered by the
                         // sensor interface. Averaging/smoothing invents intermediate levels
