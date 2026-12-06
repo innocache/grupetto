@@ -299,6 +299,7 @@ class OverlayService : LifecycleEnabledService() {
                             }
                         },
                         simulationResistanceTarget = bleServer.manualSimulationResistanceTarget,
+                        simulationVirtualSpeedMph = bleServer.manualSimulationVirtualSpeedMph,
                     )
                 }
             }

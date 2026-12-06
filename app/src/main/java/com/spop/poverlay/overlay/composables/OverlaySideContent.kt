@@ -84,6 +84,7 @@ fun OverlaySideContent(
     currentPowerZone: Int? = null,
     statusChip: @Composable () -> Unit = {},
     resistanceTargetLabel: String? = null,
+    showSimSpeed: Boolean = false,
 ) {
     val onLeft = location != OverlayLocation.Right
     val shape = if (onLeft) RoundedCornerShape(topEnd = OverlayCornerRadius, bottomEnd = OverlayCornerRadius)
@@ -151,8 +152,12 @@ fun OverlaySideContent(
         // Incline reuses ic_speed, as on the bar.
         if (isTread && showInclineField) SideField(value = inclineLabel, unit = if (showUnits) "% incline" else null,
             iconDrawable = R.drawable.ic_speed, large = showUnits)
-        if (showSpeedField) SideField(value = speedLabel, unit = if (showUnits) speedUnit else null,
-            iconDrawable = R.drawable.ic_speed, large = showUnits)
+        if (showSpeedField) SideField(
+            value = speedLabel,
+            unit = if (showSimSpeed) "Sim Speed" else speedUnit.takeIf { showUnits },
+            iconDrawable = R.drawable.ic_speed,
+            large = showUnits,
+        )
         if (showHeartRateField) SideField(value = heartRateLabel, unit = if (showUnits) "bpm" else null,
             iconDrawable = R.drawable.ic_hrm, large = showUnits, textColor = heartRateColor)
         if (caloriesLabel != null) SideField(value = caloriesLabel.value, unit = if (showUnits) "kcal" else null,

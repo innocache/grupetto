@@ -108,6 +108,7 @@ fun Overlay(
     showPowerZonesWhenExpandedFlow: StateFlow<Boolean>? = null,
     statusChip: @Composable (State<Int?>, Boolean) -> Unit = { _, _ -> },
     simulationResistanceTarget: StateFlow<Int?>? = null,
+    simulationVirtualSpeedMph: StateFlow<Float?>? = null,
 ) {
     val displayedPower by sensorViewModel.powerDisplay.collectAsState()
     val powerWatts = remember(displayedPower.watts) {
@@ -144,8 +145,11 @@ fun Overlay(
     val rpm by sensorViewModel.rpmValue.collectAsState(initial = SensorValuePlaceholderText)
     val resistance by sensorViewModel.resistanceValue.collectAsState(initial = SensorValuePlaceholderText)
     val resistanceTargetLabel = simulationResistanceTarget?.collectAsState()?.value?.let { "Sim Target $it" }
-    val speed by sensorViewModel.speedValue.collectAsState(initial = SensorValuePlaceholderText)
+    val measuredSpeed by sensorViewModel.speedValue.collectAsState(initial = SensorValuePlaceholderText)
     val speedLabel by sensorViewModel.speedLabel.collectAsState(initial = "")
+    val virtualSpeedMph = if (showSpeed) simulationVirtualSpeedMph?.collectAsState()?.value else null
+    val speed = virtualSpeedMph?.let { sensorViewModel.formatSpeed(it, inMph = speedLabel != "kph") } ?: measuredSpeed
+    val showSimSpeed = virtualSpeedMph != null
     val incline by sensorViewModel.inclineValue.collectAsState(initial = SensorValuePlaceholderText)
     // Share one cycling estimate across layouts. Only the visible readout reads its value.
     val calories = sensorViewModel.caloriesValue
@@ -264,6 +268,7 @@ fun Overlay(
             timerLabel = timerLabel,
             cadenceLabel = rpm,
             speedLabel = speed,
+            showSimSpeed = showSimSpeed,
             resistanceLabel = resistance,
             resistanceTargetLabel = resistanceTargetLabel,
             inclineLabel = incline,
@@ -324,6 +329,7 @@ fun Overlay(
                         resistanceTargetLabel = resistanceTargetLabel,
                         speed = speed,
                         speedLabel = speedLabel,
+                        showSimSpeed = showSimSpeed,
                         heartRate = heartRate?.toString() ?: SensorValuePlaceholderText,
                         heartRateColor = heartRateColor,
                         heartRateZoneBands = heartRateZoneBands,
@@ -416,6 +422,7 @@ fun Overlay(
                 inclineLabel = incline,
                 speedLabel = speed,
                 speedUnit = speedLabel,
+                showSimSpeed = showSimSpeed,
                 heartRateLabel = heartRate?.toString() ?: SensorValuePlaceholderText,
                 heartRateColor = heartRateColor,
                 caloriesLabel = calories,
