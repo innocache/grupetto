@@ -290,6 +290,7 @@ class OverlayService : LifecycleEnabledService() {
                     fingerAtEdgeCallback = dialogViewModel::processFingerAtEdge,
                     ftpWattsFlow = configurationRepository.ftpWatts,
                     showPowerZonesWhenExpandedFlow = configurationRepository.showPowerZonesWhenExpanded,
+                    simulationResistanceTarget = bleServer.manualSimulationResistanceTarget,
                 )
             }
             alpha = 1f
