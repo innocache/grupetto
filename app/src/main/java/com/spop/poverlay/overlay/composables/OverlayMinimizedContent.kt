@@ -79,6 +79,7 @@ fun OverlayMinimizedContent(
     powerSourceLabel: String? = null,
     powerZone: Int? = null,
     statusChip: @Composable () -> Unit = {},
+    resistanceTargetLabel: String? = null,
 ) {
     val backgroundShape = if (isMinimized) {
         RoundedCornerShape(8.dp)
@@ -176,8 +177,9 @@ fun OverlayMinimizedContent(
             if (showResistanceField) {
                 Spacer(modifier = Modifier.width(4.dp))
                 OverlayTimerField(
-                    modifier = Modifier.width(58.dp),
+                    modifier = Modifier.width(if (resistanceTargetLabel == null) 58.dp else 90.dp),
                     timerLabel = resistanceLabel,
+                    secondaryLabel = resistanceTargetLabel,
                     iconDrawable = R.drawable.ic_resistance
                 )
             }

@@ -298,6 +298,7 @@ class OverlayService : LifecycleEnabledService() {
                                 StatusChip(app, configurationRepository, blePermissionsGranted.value, bpm, hrConnected)
                             }
                         },
+                        simulationResistanceTarget = bleServer.manualSimulationResistanceTarget,
                     )
                 }
             }

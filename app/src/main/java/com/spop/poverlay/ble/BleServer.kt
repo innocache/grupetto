@@ -137,7 +137,8 @@ class BleServer(
         private val context: Context,
         private val bluetoothManager: BluetoothManager,
         private val sensorInterface: SensorInterface,
-        private val timeProvider: TimeProvider = SystemTimeProvider()
+        private val timeProvider: TimeProvider = SystemTimeProvider(),
+        private val manualSimulationGuidance: com.spop.poverlay.control.ManualSimulationGuidance? = null,
 ) : BluetoothGattServerCallback(), CoroutineScope {
 
     override val coroutineContext = SupervisorJob() + Dispatchers.IO
@@ -162,6 +163,19 @@ class BleServer(
     private val mutableBleClientCount = MutableStateFlow(0)
     private val mutableTransportStatus = MutableStateFlow(BleTransportStatus())
     val transportStatus: StateFlow<BleTransportStatus> = mutableTransportStatus.asStateFlow()
+    val supportsManualSimulationGuidance get() = manualSimulationGuidance != null
+    val manualSimulationResistanceTarget get() = manualSimulationGuidance?.target
+    fun setManualSimulationBaseline(level: Int) {
+        manualSimulationGuidance?.setBaseline(level)
+    }
+
+    @Synchronized
+    fun setManualSimulationGuidanceEnabled(enabled: Boolean) {
+        manualSimulationGuidance?.setEnabled(enabled) ?: return
+        (registeredServices + servicesToRegister + listOfNotNull(currentlyRegisteringService))
+            .filterIsInstance<FitnessMachineService>()
+            .forEach { it.refreshManualSimulationFeatures() }
+    }
     /** Apps connected over Bluetooth or the network (DirCon), whether or not they control the bike. */
     val connectedAppCount: kotlinx.coroutines.flow.Flow<Int>
         get() = combine(mutableBleClientCount, dirConServer.clientCount) { ble, net -> ble + net }
@@ -593,12 +607,17 @@ class BleServer(
             return true
         }
 
-        override fun disconnected(client: String) { sensorInterface.bikeControl?.disconnect(client) }
+        override fun disconnected(client: String) {
+            sensorInterface.bikeControl?.disconnect(client)
+            manualSimulationGuidance?.disconnect(client)
+        }
     }
 
     private fun baseServices(): List<BaseBleService> {
         return buildList {
-            add(FitnessMachineService(this@BleServer, sensorInterface.deviceType, sensorInterface.bikeControl))
+            add(FitnessMachineService(
+                this@BleServer, sensorInterface.deviceType, sensorInterface.bikeControl, manualSimulationGuidance,
+            ))
             if (sensorInterface.deviceType != DeviceType.Tread) {
                 add(CyclingPowerService(this@BleServer))
                 add(CyclingSpeedAndCadenceService(this@BleServer))
@@ -870,6 +889,7 @@ class BleServer(
     @Synchronized
     fun stop() {
         sensorInterface.bikeControl?.disconnectTransport("ble:")
+        manualSimulationGuidance?.disconnectTransport("ble:")
         isServerStarted = false
         isDirConOnlyStarted = false
         gattServerGeneration++
@@ -1089,6 +1109,7 @@ class BleServer(
 
     @Synchronized
     private fun stopDirCon() {
+        manualSimulationGuidance?.disconnectTransport("dircon:")
         if (dirConDelegate.isInitialized()) dirConServer.stop()
     }
 
@@ -1241,6 +1262,7 @@ class BleServer(
             BluetoothAdapter.STATE_OFF, BluetoothAdapter.STATE_TURNING_OFF -> {
                 bluetoothSuspended = true
                 sensorInterface.bikeControl?.disconnectTransport("ble:")
+                manualSimulationGuidance?.disconnectTransport("ble:")
                 advertisingRestartJob?.cancel()
                 advertisingRestartJob = null
                 stopAdvertising()
@@ -1370,6 +1392,7 @@ class BleServer(
 
         Timber.i("Restarting GATT and advertising: $reason")
         sensorInterface.bikeControl?.disconnectTransport("ble:")
+        manualSimulationGuidance?.disconnectTransport("ble:")
         
         try {
             // Stop current advertising
@@ -1854,6 +1877,11 @@ class BleServer(
                     val starting = canHold && held == null
                     if (starting) cscLastUpdateMs = previousTickMs
                     previousTickMs = now
+                    if (manualSimulationGuidance?.enabled == true) {
+                        synchronized(this@BleServer) {
+                            if (isActive) manualSimulationGuidance.updateResistance(buffers?.resistance?.lastOrNull())
+                        }
+                    }
                     val metrics = if (buffers != null) {
                         // Never blend a stop into the first measured rate on recovery or vice versa.
                         val serial = canHold || held != null
@@ -1888,6 +1916,7 @@ class BleServer(
 
     private fun stopSensorDataUpdates() {
         sensorDataJob?.cancel()
+        manualSimulationGuidance?.updateResistance(null)
     }
 
     // --- Robust filtering and smoothing helpers ---
