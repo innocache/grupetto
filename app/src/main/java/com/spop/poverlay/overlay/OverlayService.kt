@@ -285,6 +285,7 @@ class OverlayService : LifecycleEnabledService() {
                         dialogViewModel::onTimerOverlayLayout,
                         ftpWattsFlow = configurationRepository.ftpWatts,
                         showPowerZonesWhenExpandedFlow = configurationRepository.showPowerZonesWhenExpanded,
+                        simulationResistanceTarget = bleServer.manualSimulationResistanceTarget,
                     )
                 }
             }

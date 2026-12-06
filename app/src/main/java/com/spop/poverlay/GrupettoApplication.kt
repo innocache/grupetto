@@ -12,6 +12,9 @@ import com.spop.poverlay.sensor.interfaces.auroraTelemetry
 import com.spop.poverlay.sensor.interfaces.LiveEquipment
 import com.spop.poverlay.sensor.interfaces.directMachine
 import com.spop.poverlay.sensor.interfaces.DummySensorInterface
+import com.spop.poverlay.sensor.interfaces.PelotonBikePlusSensorInterface
+import com.spop.poverlay.sensor.interfaces.PelotonBikeSensorInterfaceV1New
+import com.spop.poverlay.sensor.interfaces.PelotonTreadSensorInterface
 import com.spop.poverlay.sensor.interfaces.SensorInterface
 import com.spop.poverlay.sensor.selectSensorForCurrentDevice
 import com.spop.poverlay.util.IsG700CrossTrainer
@@ -120,7 +123,21 @@ class GrupettoApplication : Application() {
         sensorInterface = if (emulatedModel == null && !bike.diagnosticsOnly) com.spop.poverlay.sensor.power.ExternalPowerSensorInterface(
             bike, powerMeterManager.reading, sensorScope, android.os.SystemClock::elapsedRealtime
         ) else bike
-        bleServer = BleServer(this, bluetoothManager, sensorInterface)
+        bleServer = BleServer(
+            this, bluetoothManager, sensorInterface,
+            manualSimulationGuidance = if (sensorSelection != SensorSelection.BikePlus) {
+                val preferences = getSharedPreferences(configurationPreferencesName, MODE_PRIVATE)
+                com.spop.poverlay.control.ManualSimulationGuidance(
+                    initiallyEnabled = preferences.getBoolean(
+                        ConfigurationRepository.Preferences.ManualSimulationGuidance.key, false,
+                    ),
+                    initialBaseline = preferences.getInt(
+                        ConfigurationRepository.Preferences.ManualSimulationBaseline.key,
+                        com.spop.poverlay.control.ManualSimulationGuidance.DEFAULT_BASELINE,
+                    ),
+                )
+            } else null,
+        )
         antPlusServer = AntPlusServer(this, sensorInterface, fitnessControl = equipment?.antPlusTrainer)
     }
 

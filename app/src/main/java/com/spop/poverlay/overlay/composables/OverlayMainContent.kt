@@ -76,7 +76,8 @@ fun OverlayMainContent(
         showCaloriesCard: Boolean = true,
         showChart: Boolean = true,
         powerComparison: String? = null,
-        powerSourceLabel: String = if (powerComparison != null) "External" else "Power"
+        powerSourceLabel: String = if (powerComparison != null) "External" else "Power",
+        resistanceTargetLabel: String? = null,
 ) {
 
     // Dark red otherwise desaturates to nearly the same grey as the background.
@@ -184,6 +185,7 @@ fun OverlayMainContent(
         StatCard(
                 name = "Resistance",
                 value = resistance,
+                secondaryValue = resistanceTargetLabel,
                 unit = "%",
                 modifier = statCardModifier,
                 iconDrawable = R.drawable.ic_resistance,
