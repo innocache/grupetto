@@ -280,6 +280,7 @@ class OverlayService : LifecycleEnabledService() {
                         ftpWattsFlow = configurationRepository.ftpWatts,
                         showPowerZonesWhenExpandedFlow = configurationRepository.showPowerZonesWhenExpanded,
                         simulationResistanceTarget = bleServer.manualSimulationResistanceTarget,
+                        simulationVirtualSpeedMph = bleServer.manualSimulationVirtualSpeedMph,
                     )
                 }
             }

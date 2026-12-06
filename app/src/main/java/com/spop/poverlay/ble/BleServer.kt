@@ -120,6 +120,16 @@ class BleServer(
     val dirConStatus get() = dirConServer.status
     val supportsManualSimulationGuidance get() = manualSimulationGuidance != null
     val manualSimulationResistanceTarget get() = manualSimulationGuidance?.target
+    val manualSimulationVirtualSpeedMph get() = manualSimulationGuidance?.virtualSpeedMph
+
+    fun setManualSimulationShowSpeed(shown: Boolean) {
+        manualSimulationGuidance?.setShowSpeed(shown)
+    }
+
+    fun setManualSimulationMassKg(kg: Int) {
+        manualSimulationGuidance?.setMassKg(kg)
+    }
+
     fun setManualSimulationBaseline(level: Int) {
         manualSimulationGuidance?.setBaseline(level)
     }
@@ -1484,9 +1494,18 @@ class BleServer(
                     val starting = canHold && held == null
                     if (starting) cscLastUpdateMs = previousTickMs
                     previousTickMs = now
+                    val latestPower = buffers?.power?.lastOrNull { it.isFinite() }
                     if (manualSimulationGuidance?.enabled == true) {
                         synchronized(this@BleServer) {
-                            if (isActive) manualSimulationGuidance.updateResistance(buffers?.resistance?.lastOrNull())
+                            if (isActive) {
+                                manualSimulationGuidance.updateResistance(buffers?.resistance?.lastOrNull())
+                                manualSimulationGuidance.updateSpeed(
+                                    buffers?.cadence?.lastOrNull(),
+                                    buffers?.speed?.lastOrNull(),
+                                    latestPower,
+                                    timeProvider.elapsedRealtime(),
+                                )
+                            }
                         }
                     }
                     val metrics = if (buffers != null) {
@@ -1499,6 +1518,7 @@ class BleServer(
                             smoothSpeed(buffers.speed.last(), 1f)
                             else smoothSpeed(robustAverage(buffers.speed))
                         // Power is already selected/averaged with the overlay. Never filter it a second time.
+<<<<<<< HEAD
                         val power = buffers.power.lastOrNull { it.isFinite() } ?: 0f
                         // Resistance is a discrete setting, already spike-filtered by the sensor.
                         val resistance = buffers.resistance.lastOrNull { it.isFinite() } ?: 0f
@@ -1507,6 +1527,15 @@ class BleServer(
                     } else if (canHold) held else null
                     held = if (canHold) metrics else null
                     if (metrics == null) continue
+=======
+                        val sPower = latestPower ?: 0f
+                        val sSpeedMph = smoothSpeed(rSpeedMph)
+                        // Resistance is a discrete setting, already spike-filtered by the
+                        // sensor interface. Averaging/smoothing invents intermediate levels
+                        // (e.g. 99.7 for a received 100) and delays both increases and decreases.
+                        val resistance = data.resistance.lastOrNull { it.isFinite() } ?: 0f
+                        val incline = data.incline.lastOrNull { it.isFinite() } ?: 0f
+>>>>>>> 3655b5b (Add continuous simulation speed to the overlay)
 
                     // CSC estimates use elapsed time once per tick, including a short held interval.
                     updateWheelAndCrankRev(metrics.speedMph * 1.60934f, metrics.cadence)
