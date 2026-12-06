@@ -34,6 +34,20 @@ data class ControlState(
     val message: String = "Waiting for Bike+"
 )
 data class Simulation(val wind: Float, val grade: Float, val rolling: Float, val drag: Float) {
+    companion object {
+        internal fun fromFtms(bytes: ByteArray): Simulation {
+            fun signed(index: Int) =
+                ((bytes[index].toInt() and 255) or (bytes[index + 1].toInt() shl 8)).toShort().toInt()
+
+            return Simulation(
+                wind = signed(1) * .001f,
+                grade = signed(3) * .01f,
+                rolling = (bytes[5].toInt() and 255) * .0001f,
+                drag = (bytes[6].toInt() and 255) * .01f,
+            )
+        }
+    }
+
     // A repeatable resistance model: 2 Peloton points per percent grade, with wind and
     // rolling resistance expressed as equivalent grade at 30 km/h and 85 kg total mass.
     // This is a trainer feel model, not a claim of calibrated road power or rider mass.
@@ -956,8 +970,7 @@ class BikeControl(
                 }
             }
             else -> {
-                simulation = Simulation(signed(1) * .001f, signed(3) * .01f,
-                    (bytes[5].toInt() and 255) * .0001f, (bytes[6].toInt() and 255) * .01f)
+                simulation = Simulation.fromFtms(bytes)
                 setMode(ControlMode.Simulation)
                 mutableState.value = state.value.copy(targetIncline = simulation.grade)
                 Reply(1, byteArrayOf(0x12) + bytes.copyOfRange(1, 7))
