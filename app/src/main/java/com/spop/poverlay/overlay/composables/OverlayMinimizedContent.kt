@@ -73,6 +73,7 @@ fun OverlayMinimizedContent(
     powerSourceLabel: String? = null,
     powerZone: Int? = null,
     resistanceTargetLabel: String? = null,
+    showSimSpeed: Boolean = false,
 ) {
     val backgroundShape = if (isMinimized) {
         RoundedCornerShape(8.dp)
@@ -220,6 +221,7 @@ fun OverlayMinimizedContent(
                 OverlayTimerField(
                     modifier = Modifier.width(58.dp),
                     timerLabel = speedLabel,
+                    headerLabel = "Sim Speed".takeIf { showSimSpeed },
                     iconDrawable = R.drawable.ic_speed
                 )
             }
