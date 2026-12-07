@@ -142,6 +142,7 @@ class OverlayService : LifecycleEnabledService() {
         releaseWakeLock()
         dialog = null
         super.onDestroy()
+        bleServer.manualSimulationGuidance?.clearSpeed()
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
@@ -177,6 +178,7 @@ class OverlayService : LifecycleEnabledService() {
             DeadSensorDetector(sensorInterface, this.coroutineContext),
             timerViewModel,
             this.coroutineContext,
+            manualSimulationGuidance = bleServer.manualSimulationGuidance,
         )
         // Wire up timer to auto-start/pause based on movement
         timerViewModel.observeMovement(sensorViewModel.isMoving, sensorViewModel.sessionReset)
@@ -280,7 +282,7 @@ class OverlayService : LifecycleEnabledService() {
                         ftpWattsFlow = configurationRepository.ftpWatts,
                         showPowerZonesWhenExpandedFlow = configurationRepository.showPowerZonesWhenExpanded,
                         simulationResistanceTarget = bleServer.manualSimulationResistanceTarget,
-                        simulationVirtualSpeedMph = bleServer.manualSimulationVirtualSpeedMph,
+                        simulationVirtualSpeedMph = bleServer.manualSimulationGuidance?.virtualSpeedMph,
                     )
                 }
             }
