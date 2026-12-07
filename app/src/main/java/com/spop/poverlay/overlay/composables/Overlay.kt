@@ -198,7 +198,8 @@ fun Overlay(
         }
     }
 
-    val ftpWatts = ftpWattsFlow?.collectAsState()?.value?.takeIf { showPowerCard && !isTread }
+    val configuredFtpWatts = ftpWattsFlow?.collectAsState()?.value?.takeUnless { isTread }
+    val ftpWatts = configuredFtpWatts.takeIf { showPowerCard }
     val showPowerZonesWhenExpanded = showPowerZonesWhenExpandedFlow?.collectAsState()?.value ?: true
     val expandedFtpWatts = if (showPowerZonesWhenExpanded) ftpWatts else null
     val hasSecondaryReadout = powerComparison != null || (showResistanceCard && resistanceTargetLabel != null)
@@ -322,6 +323,7 @@ fun Overlay(
                         heartRate = heartRate?.toString() ?: SensorValuePlaceholderText,
                         heartRateColor = heartRateColor,
                         heartRateZoneBands = heartRateZoneBands,
+                        powerZoneFtpWatts = configuredFtpWatts,
                         calories = calories,
                         maxPower = remember(maxPower) { "%.0f".format(maxPower) },
                         maxCadence = remember(maxCadence) { "%.0f".format(maxCadence) },
