@@ -78,6 +78,7 @@ fun OverlayMainContent(
         powerSourceLabel: String = if (powerComparison != null) "External" else "Power",
         resistanceTargetLabel: String? = null,
         showSimSpeed: Boolean = false,
+        powerZoneFtpWatts: Int? = null,
 ) {
 
     // Dark red otherwise desaturates to nearly the same grey as the background.
@@ -133,6 +134,11 @@ fun OverlayMainContent(
                             )
                         }
         ) {
+            val zoneBands = when (selectedMetric) {
+                MetricType.POWER -> remember(powerZoneFtpWatts) { powerZoneFtpWatts?.let(::powerZoneChartBands) }
+                MetricType.HEART_RATE -> heartRateZoneBands
+                else -> null
+            }
             LineChart(
                     data = currentGraph,
                     maxValue = chartMaxValue,
@@ -141,11 +147,11 @@ fun OverlayMainContent(
                             Modifier.requiredWidth(chartWidth)
                                     .requiredHeight(90.dp)
                                     .padding(horizontal = chartPadding),
-                    fillColor = if (selectedMetric == MetricType.HEART_RATE) Color.Transparent
+                    fillColor = if (selectedMetric == MetricType.HEART_RATE || zoneBands != null) Color.Transparent
                                else chartColor.copy(alpha = 0.6f),
                     lineColor = if (selectedMetric == MetricType.HEART_RATE) Color.White
                                 else chartColor,
-                    zoneBands = if (selectedMetric == MetricType.HEART_RATE) heartRateZoneBands else null,
+                    zoneBands = zoneBands,
             )
         }
     }
