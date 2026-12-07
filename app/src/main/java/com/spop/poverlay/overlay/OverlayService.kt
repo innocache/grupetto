@@ -154,6 +154,7 @@ class OverlayService : LifecycleEnabledService() {
         releaseWakeLock()
         sensorViewModel = null
         super.onDestroy()
+        bleServer.manualSimulationGuidance?.clearSpeed()
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
@@ -187,6 +188,7 @@ class OverlayService : LifecycleEnabledService() {
             DeadSensorDetector(sensorInterface, this.coroutineContext),
             timerViewModel,
             this.coroutineContext,
+            manualSimulationGuidance = bleServer.manualSimulationGuidance,
         )
         this.sensorViewModel = sensorViewModel
         // Started from the settings screen (Start overlay): the screen was already showing when it asked overlays to
@@ -291,7 +293,7 @@ class OverlayService : LifecycleEnabledService() {
                     ftpWattsFlow = configurationRepository.ftpWatts,
                     showPowerZonesWhenExpandedFlow = configurationRepository.showPowerZonesWhenExpanded,
                     simulationResistanceTarget = bleServer.manualSimulationResistanceTarget,
-                    simulationVirtualSpeedMph = bleServer.manualSimulationVirtualSpeedMph,
+                    simulationVirtualSpeedMph = bleServer.manualSimulationGuidance?.virtualSpeedMph,
                 )
             }
             alpha = 1f

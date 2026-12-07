@@ -36,8 +36,10 @@ data class ControlState(
 data class Simulation(val wind: Float, val grade: Float, val rolling: Float, val drag: Float) {
     companion object {
         private const val REFERENCE_MASS_KG = 85f
-        private const val GRAVITY = 9.80665f
+        internal const val DEFAULT_GRAVITY = 9.80665f
+        internal const val DEFAULT_EFFICIENCY = .97f
         private const val REFERENCE_SPEED_MPS = 30f / 3.6f
+        internal val FlatRoad = Simulation(wind = 0f, grade = 0f, rolling = .004f, drag = .51f)
 
         internal fun fromFtms(bytes: ByteArray): Simulation {
             fun signed(index: Int) =
@@ -56,15 +58,22 @@ data class Simulation(val wind: Float, val grade: Float, val rolling: Float, val
     // rolling resistance expressed as equivalent grade at 30 km/h and 85 kg total mass.
     // This is a trainer feel model, not a claim of calibrated road power or rider mass.
     fun resistanceOffset(sensitivity: Float = 2f): Float {
-        val extraForce = dragForce(REFERENCE_SPEED_MPS) - .51f * REFERENCE_SPEED_MPS * REFERENCE_SPEED_MPS
-        return sensitivity * (grade + (rolling - .004f) * 100f +
-            extraForce / (REFERENCE_MASS_KG * GRAVITY) * 100f)
+        val extraForce = dragForce(REFERENCE_SPEED_MPS) - FlatRoad.dragForce(REFERENCE_SPEED_MPS)
+        return sensitivity * (grade + (rolling - FlatRoad.rolling) * 100f +
+            extraForce / (REFERENCE_MASS_KG * DEFAULT_GRAVITY) * 100f)
     }
 
-    internal fun virtualSpeed(speedMps: Float, watts: Float, massKg: Float, seconds: Float): Float {
+    internal fun virtualSpeed(
+        speedMps: Float,
+        watts: Float,
+        massKg: Float,
+        seconds: Float,
+        drivetrainEfficiency: Float = DEFAULT_EFFICIENCY,
+        gravity: Float = DEFAULT_GRAVITY,
+    ): Float {
         val slope = grade / 100f
-        val roadForce = massKg * GRAVITY * (slope + rolling) / kotlin.math.sqrt(1f + slope * slope)
-        val wheelWatts = watts * .97f
+        val roadForce = massKg * gravity * (slope + rolling) / kotlin.math.sqrt(1f + slope * slope)
+        val wheelWatts = watts * drivetrainEfficiency
         val halfMass = massKg * .5f
         var energy = halfMass * speedMps * speedMps
 
@@ -127,7 +136,7 @@ class BikeControl(
     private var ackTimeoutMs = ACK_TIMEOUT_MS
     private var previousTick = 0L
     private var simBase = 0f
-    private var simulation = Simulation(0f, 0f, .004f, .51f)
+    private var simulation = Simulation.FlatRoad
     private var pausedMode: ControlMode? = null
     private var pausedShift = 0
     private var pausedResistance = 0
@@ -306,7 +315,7 @@ class BikeControl(
     }
     @Synchronized fun localSimulation(grade: Float = state.value.targetIncline): Boolean {
         if (!fresh() || !grade.isFinite() || grade !in -327.68f..327.67f) return false
-        simulation = Simulation(0f, grade, .004f, .51f)
+        simulation = Simulation.FlatRoad.copy(grade = grade)
         setMode(ControlMode.Simulation)
         mutableState.value = state.value.copy(targetIncline = grade, externalControl = null)
         return true
