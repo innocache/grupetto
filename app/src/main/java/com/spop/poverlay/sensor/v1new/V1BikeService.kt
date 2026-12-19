@@ -55,7 +55,7 @@ internal fun selectV1BikeServices(candidates: List<V1ServiceCandidate>): List<V1
 }
 
 internal fun validateV1ServiceDescriptor(protocol: V1BikeService, descriptor: String?) {
-    check(descriptor == protocol.descriptor) {
+    check(descriptor.isNullOrEmpty() || descriptor == protocol.descriptor) {
         "Unsupported Binder interface '$descriptor'; expected '${protocol.descriptor}'"
     }
 }

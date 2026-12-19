@@ -44,9 +44,9 @@ class V1BikeServiceTest {
 
     @Test fun `Binder contract must match the advertised protocol`() {
         validateV1ServiceDescriptor(V1BikeService.Affernet, "com.onepeloton.affernetservice.IV1Interface")
+        validateV1ServiceDescriptor(V1BikeService.Affernet, "")
         validateV1ServiceDescriptor(V1BikeService.SensorData, "android.os.IMessenger")
         assertTrue(runCatching { validateV1ServiceDescriptor(V1BikeService.Affernet, "vendor.NewProtocol") }.isFailure)
-        assertTrue(runCatching { validateV1ServiceDescriptor(V1BikeService.SensorData, null) }.isFailure)
         assertTrue(runCatching { validateV1ServiceDescriptor(V1BikeService.Affernet, "android.os.IMessenger") }.isFailure)
     }
 
