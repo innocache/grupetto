@@ -16,7 +16,8 @@ enum class BikeProtocol(val label: String, val action: String, val descriptor: S
 
     companion object {
         fun identify(descriptor: String?, action: String?): BikeProtocol? = entries.firstOrNull {
-            it.descriptor == descriptor && (it != SensorData || action == it.action)
+            (it.descriptor == descriptor || (descriptor.isNullOrEmpty() && action == it.action)) &&
+            (it != SensorData || action == it.action)
         }
     }
 }

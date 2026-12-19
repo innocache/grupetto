@@ -12,6 +12,8 @@ class BikeServiceProfileTest {
     @Test fun `known Binder contract is recognized even under a new action and package`() {
         assertEquals(BikeProtocol.AffernetV1, BikeProtocol.identify(BikeProtocol.AffernetV1.descriptor, "vendor.changed.ACTION"))
         assertEquals(BikeProtocol.AffernetBikePlus, BikeProtocol.identify(BikeProtocol.AffernetBikePlus.descriptor, null))
+        assertEquals(BikeProtocol.AffernetV1, BikeProtocol.identify("", BikeProtocol.AffernetV1.action))
+        assertEquals(BikeProtocol.AffernetV1, BikeProtocol.identify(null, BikeProtocol.AffernetV1.action))
         assertNull(BikeProtocol.identify("vendor.new.Interface", BikeProtocol.AffernetV1.action))
     }
 
