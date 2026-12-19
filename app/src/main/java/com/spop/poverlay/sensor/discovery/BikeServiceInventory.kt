@@ -122,6 +122,12 @@ internal suspend fun collectBikeServiceInventory(context: Context): BikeServiceI
         }
         if (services.size >= 10_000) { notes += "Installed-service inventory capped at 10000 entries."; break }
     }
+    if (running.isNotEmpty()) {
+        val activeSummary = running.values.joinToString("\n") { active ->
+            "Active: ${active.component} (pid ${active.pid ?: "unknown"}) -> clients: ${active.clients.ifEmpty { listOf("none") }.joinToString(", ")}"
+        }
+        notes += "Active service bindings:\n$activeSummary"
+    }
     notes += "Active bindings identify Android clients; they do not establish exclusive ownership of the sensor UART."
     return BikeServiceInventory(services, notes)
 }
