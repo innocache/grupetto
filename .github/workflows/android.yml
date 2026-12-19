@@ -54,8 +54,8 @@ jobs:
         KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       run: |
-        if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ -z "$SIGNING_KEY" ]; then
-          echo "::notice::No signing secrets available; selecting a debug-only PR artifact"
+        if [ -z "$SIGNING_KEY" ]; then
+          echo "::notice::No signing secrets available; selecting a debug-only artifact"
           exit 0
         fi
         # Fail closed before building a release with missing signing credentials.
@@ -147,7 +147,7 @@ jobs:
         if-no-files-found: error
 
   release:
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
+    if: github.repository == 'doudar/grupetto' && github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
     needs: [build, calibration-persistence-tests, calibration-upgrade-tests]
     runs-on: ubuntu-latest
     permissions:
