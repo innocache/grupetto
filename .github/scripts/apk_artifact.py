@@ -31,8 +31,7 @@ def verify(apk, tools, mode, event, debug_certificate=None):
     require(apk.is_file() and apk.stat().st_size > 0, "APK is missing or empty")
     require(mode in ("production", "debug-fallback"), "Unknown signing mode")
     if mode == "debug-fallback":
-        require(event == "pull_request" or (os.environ.get("GITHUB_REPOSITORY") and os.environ.get("GITHUB_REPOSITORY") != "doudar/grupetto"),
-                "Debug fallback is only allowed for pull requests")
+        require(event == "pull_request", "Debug fallback is only allowed for pull requests")
         require(re.fullmatch(r"[0-9a-f]{64}", debug_certificate or "") is not None,
                 "Debug fallback requires the disposable key's certificate fingerprint")
         require(debug_certificate != PRODUCTION_CERT, "Production APK must not be labelled debug fallback")
