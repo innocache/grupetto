@@ -49,7 +49,8 @@ fi
 
 # Shallow PR checkouts need only the exact allowlisted release tag, not arbitrary remote history.
 if ! git rev-parse --verify "refs/tags/$legacy_tag^{commit}" >/dev/null 2>&1; then
-  git fetch --no-tags origin "refs/tags/$legacy_tag:refs/tags/$legacy_tag"
+  git fetch --no-tags origin "refs/tags/$legacy_tag:refs/tags/$legacy_tag" 2>/dev/null || \
+    git fetch --no-tags https://github.com/doudar/grupetto.git "refs/tags/$legacy_tag:refs/tags/$legacy_tag"
 fi
 if [[ "$(git rev-parse "refs/tags/$legacy_tag^{commit}")" != "$legacy_commit" ]]; then
   echo "Release tag $legacy_tag no longer matches its verified source commit." >&2
