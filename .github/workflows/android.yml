@@ -54,8 +54,12 @@ jobs:
         KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       run: |
-        if [ -z "$SIGNING_KEY" ]; then
-          echo "::notice::No signing secrets available; selecting a debug-only artifact"
+        if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && [ -z "$SIGNING_KEY" ]; then
+          echo "::notice::No signing secrets available; selecting a debug-only PR artifact"
+          exit 0
+        fi
+        if [ "$GITHUB_REPOSITORY" != "doudar/grupetto" ] && [ -z "$SIGNING_KEY" ]; then
+          echo "::notice::Fork build without signing secrets; selecting a debug-only artifact"
           exit 0
         fi
         # Fail closed before building a release with missing signing credentials.
@@ -78,7 +82,7 @@ jobs:
 
     - name: Configure disposable debug fallback for unprivileged PR build
       id: debug_signing
-      if: github.event_name == 'pull_request' && steps.signing.outputs.mode != 'production'
+      if: (github.event_name == 'pull_request' || github.repository != 'doudar/grupetto') && steps.signing.outputs.mode != 'production'
       run: |
         set -euo pipefail
         echo "::notice::Debug-signed fallback: not a release or a production-signed Peloton update"
