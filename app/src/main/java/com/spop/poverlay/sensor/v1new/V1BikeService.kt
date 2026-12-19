@@ -46,12 +46,13 @@ internal fun discoverV1BikeServices(context: Context): List<V1ServiceCandidate> 
     }.distinctBy { it.protocol to it.component }
 }
 
-/** Try every accessible Affernet provider before SensorData. AfferFree advertises compatibility
- * actions too, but must only be opened through its own equipment client after the handoff. */
-internal fun selectV1BikeServices(candidates: List<V1ServiceCandidate>) = candidates
-    .filter { it.accessible && it.packageName != "org.afferfree" }
-    .sortedWith(compareBy<V1ServiceCandidate> { it.protocol != V1BikeService.Affernet }
-        .thenByDescending { it.systemApp }.thenBy { it.component })
+/** Try every accessible Affernet provider (excluding AfferFree) before falling back to SensorData. */
+internal fun selectV1BikeServices(candidates: List<V1ServiceCandidate>): List<V1ServiceCandidate> {
+    val accessible = candidates.filter { it.accessible && it.packageName != "org.afferfree" }
+    val (affernet, sensorData) = accessible.partition { it.protocol == V1BikeService.Affernet }
+    val comparator = compareByDescending<V1ServiceCandidate> { it.systemApp }.thenBy { it.component }
+    return affernet.sortedWith(comparator) + sensorData.sortedWith(comparator)
+}
 
 internal fun validateV1ServiceDescriptor(protocol: V1BikeService, descriptor: String?) {
     check(descriptor == protocol.descriptor) {
