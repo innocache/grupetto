@@ -21,6 +21,7 @@ jobs:
       VERSION_CODE: ${{ steps.version_info.outputs.VERSION_CODE }}
       NEW_VERSION_CODE: ${{ steps.version_info.outputs.NEW_VERSION_CODE }}
       SOURCE_SHA: ${{ steps.version_info.outputs.SOURCE_SHA }}
+      SIGNING_MODE: ${{ steps.signing.outputs.mode }}
 
     steps:
     - name: Checkout code
@@ -148,7 +149,7 @@ jobs:
         if-no-files-found: error
 
   release:
-    if: github.repository == 'doudar/grupetto' && github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main') && needs.build.outputs.SIGNING_MODE == 'production'
     needs: [build, calibration-persistence-tests, calibration-upgrade-tests]
     runs-on: ubuntu-latest
     permissions:
