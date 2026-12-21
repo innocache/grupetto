@@ -24,6 +24,8 @@ open class OverlayTimerViewModel(
 
     val showTimerWhenMinimized
         get() = configurationRepository.showTimerWhenMinimized
+    val workoutRecordingEnabled
+        get() = configurationRepository.workoutRecordingEnabled
     val overlayItems
         get() = configurationRepository.overlayItems
 

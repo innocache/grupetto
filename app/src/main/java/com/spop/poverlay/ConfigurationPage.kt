@@ -305,6 +305,7 @@ fun ConfigurationPage(viewModel: ConfigurationViewModel) {
                                     "overlay" -> {
                                         val boot by viewModel.autoStartOnBoot.collectAsStateWithLifecycle()
                                         val autoPause by viewModel.autoPauseTimer.collectAsStateWithLifecycle()
+                                        val workoutRecording by viewModel.workoutRecordingEnabled.collectAsStateWithLifecycle()
                                         val chipItems by viewModel.statusChipItems.collectAsStateWithLifecycle()
                                         // Keep the switches within reach even when the overlay is docked on the right.
                                         Row(Modifier.widthIn(max = 700.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
@@ -312,6 +313,11 @@ fun ConfigurationPage(viewModel: ConfigurationViewModel) {
                                                 modifier = Modifier.weight(1f))
                                             SettingSwitch("Start with the tablet", boot, viewModel::onAutoStartOnBootClicked,
                                                 modifier = Modifier.weight(1f))
+                                        }
+                                        Row(Modifier.widthIn(max = 700.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                                            SettingSwitch("Workout recording", workoutRecording, viewModel::onWorkoutRecordingEnabledClicked,
+                                                modifier = Modifier.weight(1f))
+                                            Spacer(Modifier.weight(1f))
                                         }
                                         if (boot && !background) Text("Allow location all the time in Android settings for sensor reconnection after boot.",
                                             fontSize = 12.sp, color = Color(0xFFFBBF24))
