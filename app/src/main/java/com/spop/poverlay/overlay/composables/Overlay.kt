@@ -404,13 +404,7 @@ fun Overlay(
                         shrinkChart = shrinkChart,
                         onShrinkChartToggled = { shrinkChart = !shrinkChart },
                         showSpeedCard = showSpeed,
-                        showChart = showChart,
-                        workoutState = workoutState,
-                        workoutMovingDurationSec = movingDurationSec,
-                        onWorkoutStart = { sensorViewModel.workoutRecorder.startRecording() },
-                        onWorkoutPause = { sensorViewModel.workoutRecorder.pauseRecording() },
-                        onWorkoutResume = { sensorViewModel.workoutRecorder.resumeRecording() },
-                        onWorkoutStop = { sensorViewModel.stopWorkout() }
+                        showChart = showChart
                     )
                     if (expandedFtpWatts != null) {
                         PowerZoneBar(
