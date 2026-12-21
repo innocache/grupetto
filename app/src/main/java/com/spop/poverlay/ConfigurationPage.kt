@@ -38,6 +38,10 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import com.spop.poverlay.sensor.heartrate.HeartRateDevice
 import com.spop.poverlay.sensor.heartrate.HeartRateManager
 import com.spop.poverlay.sensor.discovery.BikeDiscoveryPanel
@@ -267,6 +271,7 @@ fun ConfigurationPage(viewModel: ConfigurationViewModel) {
                                                 Text("Pair indoor trainer 4 on your head unit to control the Bike+.", fontSize = 14.sp)
                                             }
                                         }
+                                        IntervalsIcuSettings(viewModel)
                                     }
                                     "appearance" -> AppearanceSettings(viewModel::setGreyscale, viewModel::setOverlayTransparency)
                                     "shifters" -> ShifterSettings(showShifters, shifterInset, viewModel::setShowShifters, viewModel::setShifterInset,
@@ -1052,4 +1057,40 @@ private fun OverlayToggle(label: String, on: Boolean, modifier: Modifier, onClic
                 color = if (on) Color(0xFFE6EDF5) else Color(0xFF9EAEC0))
         }
     }
+}
+
+@Composable
+private fun IntervalsIcuSettings(viewModel: ConfigurationViewModel) {
+    val apiKeyState by viewModel.intervalsIcuApiKey.collectAsStateWithLifecycle()
+    var apiKey by remember(apiKeyState) { mutableStateOf(apiKeyState) }
+
+    Divider(Modifier.padding(vertical = 12.dp))
+
+    Text(
+        text = "Free Cloud Sync Integration",
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Bold,
+        color = Color.White
+    )
+    Spacer(Modifier.height(4.dp))
+
+    ConnectionSummary("Intervals.icu", if (apiKey.isNotEmpty()) "Configured · 100% Free Auto-Sync" else "Not configured", enabled = apiKey.isNotEmpty())
+    Spacer(Modifier.height(6.dp))
+
+    OutlinedTextField(
+        value = apiKey,
+        onValueChange = {
+            apiKey = it
+            viewModel.setIntervalsIcuApiKey(it)
+        },
+        label = { Text("Intervals.icu API Key") },
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        colors = TextFieldDefaults.outlinedTextFieldColors(textColor = Color.White)
+    )
+
+    Text(
+        text = "Get your free API key at intervals.icu/settings (under API Access). Completely free for athletes!",
+        fontSize = 12.sp,
+        color = Color(0xFF9EAEC0)
+    )
 }

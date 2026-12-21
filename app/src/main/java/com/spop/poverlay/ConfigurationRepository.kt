@@ -23,9 +23,7 @@ internal fun SharedPreferences.readOfflineSimulationParameters(): OfflineSimulat
         drivetrainEfficiency = getFloat(ConfigurationRepository.Preferences.OfflineSimulationEfficiency.key, defaults.drivetrainEfficiency),
         gravity = getFloat(ConfigurationRepository.Preferences.OfflineSimulationGravity.key, defaults.gravity),
     ).takeIf { it.isValid } ?: defaults
-}
-
-class ConfigurationRepository(context: Context, lifecycleOwner: LifecycleOwner, preferencesName: String = SharedPrefsName) : AutoCloseable {
+}class ConfigurationRepository(context: Context, lifecycleOwner: LifecycleOwner, preferencesName: String = SharedPrefsName) : AutoCloseable {
 
     private val appContext: Context by lazy { runCatching { context.applicationContext }.getOrNull() ?: context }
 
@@ -56,11 +54,7 @@ class ConfigurationRepository(context: Context, lifecycleOwner: LifecycleOwner, 
         OverlayHorizontalOffset("overlayHorizontalOffset"),
         OverlayLocation("overlayLocation"),
         OverlaySideOffset("overlaySideOffset"),
-        StravaClientId("stravaClientId"),
-        StravaClientSecret("stravaClientSecret"),
-        StravaAccessToken("stravaAccessToken"),
-        StravaRefreshToken("stravaRefreshToken"),
-        StravaTokenExpiresAt("stravaTokenExpiresAt"),
+        IntervalsIcuApiKey("intervalsIcuApiKey"),
         AutoPauseEnabled("autoPauseEnabled"),
         OverlayMinimized("overlayMinimized"),
         AntPlusTxEnabled("antPlusTxEnabled"),
@@ -308,6 +302,14 @@ class ConfigurationRepository(context: Context, lifecycleOwner: LifecycleOwner, 
     fun setOverlayMinimized(minimized: Boolean) {
         mutableOverlayMinimized.value = minimized
         sharedPreferences.edit { putBoolean(Preferences.OverlayMinimized.key, minimized) }
+    }
+
+    private val mutableIntervalsIcuApiKey = MutableStateFlow(sharedPreferences.getString(Preferences.IntervalsIcuApiKey.key, "") ?: "")
+    val intervalsIcuApiKey = mutableIntervalsIcuApiKey.asStateFlow()
+
+    fun setIntervalsIcuApiKey(key: String) {
+        mutableIntervalsIcuApiKey.value = key.trim()
+        sharedPreferences.edit { putString(Preferences.IntervalsIcuApiKey.key, key.trim()) }
     }
 
     // A serial already stored is kept, so updating never renames the device. A new install

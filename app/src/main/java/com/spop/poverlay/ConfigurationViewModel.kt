@@ -147,6 +147,9 @@ class ConfigurationViewModel(
     val showPowerZonesWhenExpanded get() = configurationRepository.showPowerZonesWhenExpanded
     fun setShowPowerZonesWhenExpanded(shown: Boolean) = configurationRepository.setShowPowerZonesWhenExpanded(shown)
 
+    val intervalsIcuApiKey get() = configurationRepository.intervalsIcuApiKey
+    fun setIntervalsIcuApiKey(key: String) = configurationRepository.setIntervalsIcuApiKey(key)
+
     val showShifters get() = configurationRepository.showShifters
     val shifterInset get() = configurationRepository.shifterInset
     fun setShowShifters(shown: Boolean) = configurationRepository.setShowShifters(shown)
