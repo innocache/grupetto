@@ -8,7 +8,7 @@ import kotlinx.coroutines.launch
 
 /** Display and transports share one power stream; ERG feedback still receives raw pedal readings. */
 class ExternalPowerSensorInterface(
-    private val bike: SensorInterface,
+    val bike: SensorInterface,
     readings: StateFlow<ExternalPowerReading?>,
     scope: CoroutineScope,
     clock: () -> Long

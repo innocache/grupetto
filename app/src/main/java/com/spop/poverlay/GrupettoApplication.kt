@@ -8,9 +8,6 @@ import com.spop.poverlay.antplus.AntPlusServer
 import com.spop.poverlay.ble.BleServer
 import com.spop.poverlay.sensor.SensorSelection
 import com.spop.poverlay.sensor.interfaces.DummySensorInterface
-import com.spop.poverlay.sensor.interfaces.PelotonBikePlusSensorInterface
-import com.spop.poverlay.sensor.interfaces.PelotonBikeSensorInterfaceV1New
-import com.spop.poverlay.sensor.interfaces.PelotonTreadSensorInterface
 import com.spop.poverlay.sensor.interfaces.SensorInterface
 import com.spop.poverlay.sensor.selectSensorForCurrentDevice
 import com.spop.poverlay.util.readPelotonPlatform
@@ -39,6 +36,13 @@ class GrupettoApplication : Application() {
     val bikeServiceDiscovery by lazy { com.spop.poverlay.sensor.discovery.BikeServiceDiscovery(this) }
     lateinit var sensorInterface: SensorInterface
         private set
+
+    internal var liveEquipment: com.spop.poverlay.sensor.interfaces.LiveEquipment? = null
+        private set
+    internal val equipment get() = (sensorInterface as? com.spop.poverlay.sensor.interfaces.EquipmentSensorInterface)
+        ?: (sensorInterface as? com.spop.poverlay.sensor.power.ExternalPowerSensorInterface)?.bike as? com.spop.poverlay.sensor.interfaces.EquipmentSensorInterface
+    val bikePlusTrainer get() = equipment?.bikeControl
+    fun requestUsbAccess(automatic: Boolean = false) { equipment?.requestUsbAccess(automatic) }
 
     lateinit var bleServer: BleServer
         private set
@@ -73,14 +77,17 @@ class GrupettoApplication : Application() {
         powerMeterManager = com.spop.poverlay.sensor.power.PowerMeterManager(this)
         bikeCalibration = com.spop.poverlay.calibration.BikeCalibrationManager(this, powerMeterManager.reading,
             emulatedModel == null && bikeServiceDiscovery.selectedProfile() == null &&
-                sensorSelection == SensorSelection.BikeV1 && readPelotonPlatform(this) == "v1", grupettoCalibration)
+                sensorSelection == SensorSelection.BikeV1 && readPelotonPlatform(this) == "v1", grupettoCalibration) {
+            equipment
+        }
         val bike = createSensorInterface()
+        liveEquipment = bike as? com.spop.poverlay.sensor.interfaces.LiveEquipment
         sensorInterface = if (emulatedModel == null) com.spop.poverlay.sensor.power.ExternalPowerSensorInterface(
             bike, powerMeterManager.reading, sensorScope, android.os.SystemClock::elapsedRealtime
         ) else bike
         bleServer = BleServer(
             this, bluetoothManager, sensorInterface,
-            manualSimulationGuidance = if (bike !is PelotonBikePlusSensorInterface) {
+            manualSimulationGuidance = if (sensorSelection != SensorSelection.BikePlus) {
                 val preferences = getSharedPreferences(configurationPreferencesName, MODE_PRIVATE)
                 com.spop.poverlay.control.ManualSimulationGuidance(
                     initiallyEnabled = preferences.getBoolean(
@@ -104,9 +111,8 @@ class GrupettoApplication : Application() {
                 )
             } else null,
         )
-        // The native control interface supports both Titan and G700. Only Bike+ advertises FE-C.
         val trainer = bike.bikeControl.takeIf {
-            bike is PelotonBikePlusSensorInterface && !com.spop.poverlay.util.isG700CrossTrainerModel(Build.MODEL)
+            sensorSelection == SensorSelection.BikePlus && !com.spop.poverlay.util.isG700CrossTrainerModel(Build.MODEL)
         }
         antPlusServer = AntPlusServer(this, sensorInterface, fitnessControl = trainer)
     }
@@ -117,27 +123,22 @@ class GrupettoApplication : Application() {
             return com.spop.poverlay.sensor.discovery.DiscoveredBikeSensorInterface(this, profile,
                 bikeServiceDiscovery::connectionStatus)
         }
-        // Detection is synchronous and reads Settings.Global["peloton_platform"], the
-        // value affernetservice writes from the mainboard USB VID/PID ("prism" = Tread,
-        // "titan" = Bike+, "caesar" = Row). The tablet model string is NOT usable: Bike+,
-        // Tread and Row all ship the Topaz tablet and report PLTN-TTR01. deviceType — and
-        // thus the FTMS characteristic BleServer builds at start() — is therefore correct
-        // and race-free from the first launch, with zero delay in Application.onCreate.
-        // A bind-probe was also unreliable: AffernetService returns a non-null
-        // ITreadInterface binder on a bike too.
         val selection = sensorSelection
-        // Logged so device routing can be confirmed on hardware without starting the
-        // overlay, and so a bug report from an unknown machine identifies itself.
         Timber.i(
             "Device detection: model=%s platform=%s -> %s",
             Build.MODEL, readPelotonPlatform(this), selection
         )
-        return when (selection) {
-            SensorSelection.Tread -> PelotonTreadSensorInterface(this)
-            SensorSelection.BikePlus -> PelotonBikePlusSensorInterface(this,
-                com.spop.poverlay.control.supportsBikeControl(Build.BRAND == "Peloton", readPelotonPlatform(this), Build.MODEL))
-            SensorSelection.BikeV1 -> PelotonBikeSensorInterfaceV1New(this)
-            SensorSelection.Dummy -> DummySensorInterface()
-        }
+        return com.spop.poverlay.sensor.interfaces.EquipmentSensorInterface(
+            this,
+            sensorScope,
+            machine = when (selection) {
+                SensorSelection.Tread -> org.afferfree.Machine.TREAD
+                SensorSelection.BikePlus -> org.afferfree.Machine.PLUS
+                else -> org.afferfree.Machine.BIKE
+            },
+            controlSupported = com.spop.poverlay.control.supportsBikeControl(Build.BRAND == "Peloton", readPelotonPlatform(this), Build.MODEL),
+            native = selection,
+            powerCalibration = grupettoCalibration
+        )
     }
 }
