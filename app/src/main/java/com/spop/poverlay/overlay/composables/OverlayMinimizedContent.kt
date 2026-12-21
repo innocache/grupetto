@@ -41,6 +41,8 @@ import com.spop.poverlay.overlay.BackgroundColorDefault
 import com.spop.poverlay.overlay.OverlayLocation
 
 
+import com.spop.poverlay.workout.WorkoutState
+
 @Composable
 fun OverlayMinimizedContent(
     isMinimized: Boolean,
@@ -58,6 +60,12 @@ fun OverlayMinimizedContent(
     showResistanceField: Boolean,
     showInclineField: Boolean,
     showSpeedField: Boolean = true,
+    workoutState: WorkoutState = WorkoutState.Idle,
+    workoutMovingDurationSec: Long = 0L,
+    onWorkoutStart: () -> Unit = {},
+    onWorkoutPause: () -> Unit = {},
+    onWorkoutResume: () -> Unit = {},
+    onWorkoutStop: () -> Unit = {},
     showHeartRateField: Boolean = true,
     /** The flywheel temperature chip's text, when switched on in settings (null text: the bike isn't reporting power). */
     flywheelLabel: kotlinx.coroutines.flow.Flow<String?>? = null,
@@ -132,6 +140,16 @@ fun OverlayMinimizedContent(
         if (!isMinimized || showTimerWhenMinimized) {
             OverlayClock(timerLabel, timerPaused, onTap, onLongPress, Modifier.widthIn(min = 80.dp))
         }
+
+        Spacer(modifier = Modifier.width(6.dp))
+        WorkoutRecorderControlBar(
+            state = workoutState,
+            movingDurationSec = workoutMovingDurationSec,
+            onStart = onWorkoutStart,
+            onPause = onWorkoutPause,
+            onResume = onWorkoutResume,
+            onStop = onWorkoutStop
+        )
 
         if (rampLabel != null) {
             // Tap to step the ERG ramp speed mid-ride (opening settings would leave the ride).
