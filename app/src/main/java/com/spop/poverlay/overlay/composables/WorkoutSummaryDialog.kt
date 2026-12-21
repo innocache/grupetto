@@ -39,8 +39,8 @@ import com.spop.poverlay.workout.WorkoutSummary
 @Composable
 fun WorkoutSummaryDialog(
     summary: WorkoutSummary,
-    stravaStatus: String? = null,
-    onUploadStrava: () -> Unit,
+    intervalsStatus: String? = null,
+    onUploadIntervals: () -> Unit,
     onExportFit: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -110,10 +110,10 @@ fun WorkoutSummaryDialog(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                if (stravaStatus != null) {
+                if (intervalsStatus != null) {
                     Text(
-                        text = "Strava: $stravaStatus",
-                        color = if (stravaStatus == "SYNCED") Color.Green else Color.Yellow,
+                        text = "Intervals.icu: $intervalsStatus",
+                        color = if (intervalsStatus == "SYNCED") Color.Green else Color.Yellow,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium
                     )
@@ -125,11 +125,11 @@ fun WorkoutSummaryDialog(
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     Button(
-                        onClick = onUploadStrava,
-                        colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFFFC4C02)), // Strava Orange
+                        onClick = onUploadIntervals,
+                        colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFF00ACC1)), // Intervals Cyan
                         shape = RoundedCornerShape(8.dp)
                     ) {
-                        Text("Upload to Strava", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Upload to Intervals.icu", color = Color.White, fontWeight = FontWeight.Bold)
                     }
 
                     Spacer(modifier = Modifier.width(8.dp))

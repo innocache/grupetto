@@ -20,11 +20,16 @@ import com.spop.poverlay.sensor.selectSensorForCurrentDevice
 import com.spop.poverlay.util.IsG700CrossTrainer
 import com.spop.poverlay.util.readPelotonPlatform
 import kotlinx.coroutines.Dispatchers
+<<<<<<< HEAD
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.afferfree.Machine
 import org.afferfree.canProbeG700Bike
+=======
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+>>>>>>> 1f99af6 (Replace Strava with Intervals.icu auto-sync and local FIT file export)
 import timber.log.Timber
 
 class GrupettoApplication : Application() {
