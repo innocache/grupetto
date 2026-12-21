@@ -62,6 +62,7 @@ fun OverlayMinimizedContent(
     showSpeedField: Boolean = true,
     workoutState: WorkoutState = WorkoutState.Idle,
     workoutMovingDurationSec: Long = 0L,
+    workoutRecordingEnabled: Boolean = true,
     onWorkoutStart: () -> Unit = {},
     onWorkoutPause: () -> Unit = {},
     onWorkoutResume: () -> Unit = {},
@@ -141,15 +142,17 @@ fun OverlayMinimizedContent(
             OverlayClock(timerLabel, timerPaused, onTap, onLongPress, Modifier.widthIn(min = 80.dp))
         }
 
-        Spacer(modifier = Modifier.width(6.dp))
-        WorkoutRecorderControlBar(
-            state = workoutState,
-            movingDurationSec = workoutMovingDurationSec,
-            onStart = onWorkoutStart,
-            onPause = onWorkoutPause,
-            onResume = onWorkoutResume,
-            onStop = onWorkoutStop
-        )
+        if (workoutRecordingEnabled) {
+            Spacer(modifier = Modifier.width(6.dp))
+            WorkoutRecorderControlBar(
+                state = workoutState,
+                movingDurationSec = workoutMovingDurationSec,
+                onStart = onWorkoutStart,
+                onPause = onWorkoutPause,
+                onResume = onWorkoutResume,
+                onStop = onWorkoutStop
+            )
+        }
 
         if (rampLabel != null) {
             // Tap to step the ERG ramp speed mid-ride (opening settings would leave the ride).
