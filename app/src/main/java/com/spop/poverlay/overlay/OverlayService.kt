@@ -87,6 +87,7 @@ class OverlayService : LifecycleEnabledService() {
     private var wakeLockRefreshJob: Job? = null
     private var overlayView: View? = null
     private var touchTargetView: View? = null
+    private var summaryView: View? = null
     private var windowManager: WindowManager? = null
     private var dialog: OverlayDialogViewModel? = null
     private var shifterWindows: FixedShifterWindows? = null
@@ -348,14 +349,54 @@ class OverlayService : LifecycleEnabledService() {
                         return@combine
                     }
                     currentOverlay.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
-                    currentTouchTarget.visibility = if (!hidden && touchTargetHeight > 0f){
-                        View.VISIBLE
-                    }else{
-                        View.GONE
-                    }
+                    val showTouchTarget = !hidden && touchTargetHeight > 0f && configurationRepository.overlayMinimized.value
+                    currentTouchTarget.visibility = if (showTouchTarget) View.VISIBLE else View.GONE
                     wm.updateViewLayout(currentOverlay, overlayParams)
-                    if (touchTargetHeight > 0f) wm.updateViewLayout(currentTouchTarget, touchTargetParams)
+                    if (showTouchTarget) wm.updateViewLayout(currentTouchTarget, touchTargetParams)
                 }.collect {}
+            }
+        }
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                sensorViewModel.completedWorkoutSummary.collect { summary ->
+                    summaryView?.let {
+                        runCatching { wm.removeView(it) }
+                        summaryView = null
+                    }
+                    if (summary != null) {
+                        val summaryParams = LayoutParams(
+                            LayoutParams.MATCH_PARENT,
+                            LayoutParams.MATCH_PARENT,
+                            layoutFlag,
+                            LayoutParams.FLAG_NOT_TOUCH_MODAL or LayoutParams.FLAG_NOT_FOCUSABLE or LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                            PixelFormat.TRANSLUCENT
+                        ).apply {
+                            gravity = android.view.Gravity.TOP or android.view.Gravity.START
+                            x = 0
+                            y = 0
+                            disableAnimations()
+                        }
+                        val newSummaryView = ComposeView(this@OverlayService).apply {
+                            lifecycleViaService()
+                            setViewCompositionStrategy(
+                                ViewCompositionStrategy.DisposeOnLifecycleDestroyed(this@OverlayService)
+                            )
+                            setContent {
+                                val stravaStatus = sensorViewModel.stravaUploadStatus.collectAsState().value
+                                com.spop.poverlay.overlay.composables.WorkoutSummaryDialog(
+                                    summary = summary,
+                                    stravaStatus = stravaStatus,
+                                    onUploadStrava = { sensorViewModel.uploadCurrentWorkoutToStrava() },
+                                    onExportFit = {},
+                                    onDismiss = { sensorViewModel.dismissWorkoutSummary() }
+                                )
+                            }
+                        }
+                        summaryView = newSummaryView
+                        wm.addView(newSummaryView, summaryParams)
+                    }
+                }
             }
         }
     }

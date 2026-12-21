@@ -122,6 +122,12 @@ fun OverlayMainContent(
         visibleChartTraces: Set<MetricType> = setOf(MetricType.POWER),
         onChartTraceToggled: (MetricType) -> Unit = {},
         allowHeartRateTrace: Boolean = showHeartRateCard,
+        workoutState: com.spop.poverlay.workout.WorkoutState = com.spop.poverlay.workout.WorkoutState.Idle,
+        workoutMovingDurationSec: Long = 0L,
+        onWorkoutStart: () -> Unit = {},
+        onWorkoutPause: () -> Unit = {},
+        onWorkoutResume: () -> Unit = {},
+        onWorkoutStop: () -> Unit = {},
 ) {
 
     // Dark red otherwise desaturates to nearly the same grey as the background.
@@ -359,6 +365,15 @@ fun OverlayMainContent(
                 heartRateCard()
             }
             if (showCaloriesCard) caloriesCard()
+            Spacer(modifier = Modifier.width(6.dp))
+            WorkoutRecorderControlBar(
+                state = workoutState,
+                movingDurationSec = workoutMovingDurationSec,
+                onStart = onWorkoutStart,
+                onPause = onWorkoutPause,
+                onResume = onWorkoutResume,
+                onStop = onWorkoutStop
+            )
         }
     }
 }

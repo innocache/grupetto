@@ -20,7 +20,15 @@ import kotlin.coroutines.CoroutineContext
  * Allows a service to act as a LifecycleOwner
  * Mainly intended for use with WindowManager
  */
-abstract class LifecycleEnabledService : Service(), LifecycleOwner, SavedStateRegistryOwner, CoroutineScope {
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+
+abstract class LifecycleEnabledService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner, CoroutineScope {
+
+    private val serviceViewModelStore = ViewModelStore()
+    override val viewModelStore: ViewModelStore
+        get() = serviceViewModelStore
 
     private val coroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -37,6 +45,7 @@ abstract class LifecycleEnabledService : Service(), LifecycleOwner, SavedStateRe
     protected fun View.lifecycleViaService() {
         this.setViewTreeLifecycleOwner(this@LifecycleEnabledService)
         setViewTreeSavedStateRegistryOwner(this@LifecycleEnabledService)
+        setViewTreeViewModelStoreOwner(this@LifecycleEnabledService)
     }
 
     private val lifecycleRegistry: LifecycleRegistry by lazy {

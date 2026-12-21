@@ -48,6 +48,8 @@ import com.spop.poverlay.ui.theme.overlayAppearance
 import com.spop.poverlay.util.livechart.ZoneBand
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import kotlin.math.roundToInt
 
@@ -200,6 +202,10 @@ fun Overlay(
     val minimized by minimizedState.collectAsState()
     val showHeartRateCard = connectedHeartRateDevice != null && showHeartRate
     val location by locationState
+
+    val workoutState by sensorViewModel.workoutRecorder.workoutState.collectAsState()
+    val movingDurationSec by sensorViewModel.workoutRecorder.movingDurationSec.collectAsState()
+
     LaunchedEffect(showHeartRateCard, selectedMetric) {
         if (!showHeartRateCard && selectedMetric == MetricType.HEART_RATE) {
             sensorViewModel.onMetricSelected(defaultMetric)
@@ -288,11 +294,18 @@ fun Overlay(
             onOpenSettings = { sensorViewModel.onOverlayDoubleTap() },
             onMinimizeToggle = onMinimizeToggle,
             onLayout = onTimerLayout,
-            emulationLabel = sensorViewModel.emulatedModel
+            emulationLabel = sensorViewModel.emulatedModel,
+            workoutState = workoutState,
+            workoutMovingDurationSec = movingDurationSec,
+            onWorkoutStart = { sensorViewModel.workoutRecorder.startRecording() },
+            onWorkoutPause = { sensorViewModel.workoutRecorder.pauseRecording() },
+            onWorkoutResume = { sensorViewModel.workoutRecorder.resumeRecording() },
+            onWorkoutStop = { sensorViewModel.stopWorkout() }
         )
     }
     var shrinkChart by remember { mutableStateOf(false) }
     var visibleChartTraces by remember { mutableStateOf(setOf(MetricType.POWER)) }
+
     val mainContent = @Composable {
         if (!compactBar) {
             Box(modifier = Modifier
@@ -381,7 +394,13 @@ fun Overlay(
                         onShrinkChartToggled = { shrinkChart = !shrinkChart },
                         showSpeedCard = showSpeed,
                         showCaloriesCard = showCalories,
-                        showChart = showChart
+                        showChart = showChart,
+                        workoutState = workoutState,
+                        workoutMovingDurationSec = movingDurationSec,
+                        onWorkoutStart = { sensorViewModel.workoutRecorder.startRecording() },
+                        onWorkoutPause = { sensorViewModel.workoutRecorder.pauseRecording() },
+                        onWorkoutResume = { sensorViewModel.workoutRecorder.resumeRecording() },
+                        onWorkoutStop = { sensorViewModel.stopWorkout() }
                     )
                     if (expandedFtpWatts != null) {
                         PowerZoneBar(
@@ -486,7 +505,6 @@ fun Overlay(
             }
         }
     }
-
 }
 
 @Composable
