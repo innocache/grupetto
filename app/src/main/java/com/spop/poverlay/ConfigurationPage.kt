@@ -305,14 +305,16 @@ fun ConfigurationPage(viewModel: ConfigurationViewModel) {
                         }
                     }
                 } else {
+                    val workoutRecording by viewModel.workoutRecordingEnabled.collectAsStateWithLifecycle()
                     BasicSettings(Modifier.weight(2f), viewModel.isTread, bike, appConnected, running, ble, dircon, ant,
-                        viewModel.antPlusSupported, antLabel, timer, autoPauseTimer, boot, showShifters,
+                        viewModel.antPlusSupported, antLabel, timer, autoPauseTimer, workoutRecording, boot, showShifters,
                         background,
                         overlayItems, OverlayItem.forDevice(viewModel.isTread, viewModel.calibrationSupported),
                         hr?.let { it.name ?: it.address }, bpm, meter?.let { it.name ?: it.address }, externalWatts?.watts,
                         equipment, watts.isFinite() || cadence.isFinite(), onRequestUsb = viewModel::requestUsbAccess,
                         onOverlayItem = viewModel::setOverlayItem, onTimer = viewModel::onShowTimerWhenMinimizedClicked,
                         onAutoPauseTimer = viewModel::onAutoPauseTimerClicked,
+                        onWorkoutRecording = viewModel::onWorkoutRecordingEnabledClicked,
                         onBoot = viewModel::onAutoStartOnBootClicked, onBackgroundLocation = viewModel::onAllowLocationAllTheTimeClicked,
                         onBle = viewModel::onBleTxEnabledClicked,
                         onDirCon = viewModel::onDirConEnabledClicked, onAnt = viewModel::onAntPlusTxEnabledClicked,
@@ -946,12 +948,12 @@ internal fun BikePlusUsbPrompt(status: EquipmentStatus?, onRequest: () -> Unit) 
 @Composable
 private fun BasicSettings(
     modifier: Modifier, isTread: Boolean, bike: com.spop.poverlay.control.ControlState, appConnected: Boolean, overlayRunning: Boolean,
-    ble: Boolean, dircon: Boolean, ant: Boolean, antSupported: Boolean, antLabel: String, timer: Boolean, autoPauseTimer: Boolean, boot: Boolean, shifters: Boolean,
+    ble: Boolean, dircon: Boolean, ant: Boolean, antSupported: Boolean, antLabel: String, timer: Boolean, autoPauseTimer: Boolean, workoutRecording: Boolean, boot: Boolean, shifters: Boolean,
     backgroundLocation: Boolean,
     overlayItems: Set<OverlayItem>, itemsForDevice: List<OverlayItem>,
     heartRateMonitor: String?, bpm: Int?, powerMeter: String?, meterWatts: Int?,
     equipment: EquipmentStatus?, hasReadings: Boolean, onRequestUsb: () -> Unit,
-    onOverlayItem: (OverlayItem, Boolean) -> Unit, onTimer: (Boolean) -> Unit, onAutoPauseTimer: (Boolean) -> Unit, onBoot: (Boolean) -> Unit,
+    onOverlayItem: (OverlayItem, Boolean) -> Unit, onTimer: (Boolean) -> Unit, onAutoPauseTimer: (Boolean) -> Unit, onWorkoutRecording: (Boolean) -> Unit, onBoot: (Boolean) -> Unit,
     onBackgroundLocation: () -> Unit,
     onBle: (Boolean) -> Unit, onDirCon: (Boolean) -> Unit, onAnt: (Boolean) -> Unit, onShifters: (Boolean) -> Unit,
     onDialog: (String) -> Unit, onAdvanced: () -> Unit, onStartOverlay: () -> Unit,
@@ -997,6 +999,7 @@ private fun BasicSettings(
                         }
                     }
                     SettingSwitch("Auto-pause timer", autoPauseTimer, onAutoPauseTimer)
+                    SettingSwitch("Workout recording", workoutRecording, onWorkoutRecording)
                     SettingSwitch("Start with the tablet", boot, onBoot)
                 }
             }

@@ -55,6 +55,7 @@ internal fun SharedPreferences.readOfflineSimulationParameters(): OfflineSimulat
         OverlayLocation("overlayLocation"),
         OverlaySideOffset("overlaySideOffset"),
         IntervalsIcuApiKey("intervalsIcuApiKey"),
+        WorkoutRecordingEnabled("workoutRecordingEnabled"),
         AutoPauseEnabled("autoPauseEnabled"),
         OverlayMinimized("overlayMinimized"),
         AntPlusTxEnabled("antPlusTxEnabled"),
@@ -72,6 +73,8 @@ internal fun SharedPreferences.readOfflineSimulationParameters(): OfflineSimulat
 
     private val mutableShowTimerWhenMinimized = MutableStateFlow(true)
     private val mutableAutoPauseTimer = MutableStateFlow(true)
+    private val mutableWorkoutRecordingEnabled = MutableStateFlow(true)
+    val workoutRecordingEnabled = mutableWorkoutRecordingEnabled.asStateFlow()
     private val mutableOverlayMinimized = MutableStateFlow(false)
     val overlayMinimized = mutableOverlayMinimized.asStateFlow()
     /** What the overlay shows; see [OverlayItem]. */
@@ -240,6 +243,13 @@ internal fun SharedPreferences.readOfflineSimulationParameters(): OfflineSimulat
         }
     }
 
+    fun setWorkoutRecordingEnabled(enabled: Boolean) {
+        mutableWorkoutRecordingEnabled.value = enabled
+        sharedPreferences.edit {
+            putBoolean(Preferences.WorkoutRecordingEnabled.key, enabled)
+        }
+    }
+
     fun setDirConEnabled(enabled: Boolean) {
         mutableDirConEnabled.value = enabled
         sharedPreferences.edit {
@@ -348,6 +358,9 @@ internal fun SharedPreferences.readOfflineSimulationParameters(): OfflineSimulat
         mutableAutoPauseTimer.value =
             sharedPreferences
                 .getBoolean(Preferences.AutoPauseTimer.key, true)
+        mutableWorkoutRecordingEnabled.value =
+            sharedPreferences
+                .getBoolean(Preferences.WorkoutRecordingEnabled.key, true)
         overlayItems.value = OverlayItem.values()
             .filter { sharedPreferences.getBoolean(it.key, it.shownByDefault) }.toSet()
 

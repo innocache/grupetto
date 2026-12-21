@@ -141,6 +141,9 @@ class ConfigurationViewModel(
         get() = configurationRepository.showTimerWhenMinimized
     val autoPauseTimer
         get() = configurationRepository.autoPauseTimer
+    val workoutRecordingEnabled
+        get() = configurationRepository.workoutRecordingEnabled
+    fun onWorkoutRecordingEnabledClicked(enabled: Boolean) = configurationRepository.setWorkoutRecordingEnabled(enabled)
     val overlayItems get() = configurationRepository.overlayItems
     fun setOverlayItem(item: OverlayItem, shown: Boolean) = configurationRepository.setOverlayItem(item, shown)
 

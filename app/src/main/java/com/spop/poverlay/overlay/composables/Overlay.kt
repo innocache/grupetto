@@ -259,11 +259,14 @@ fun Overlay(
         }
         val showTimerWhenMinimized by showTimerWhenMinimizedFlow
             .collectAsState(initial = true)
+        val workoutRecordingEnabled by timerViewModel.workoutRecordingEnabled
+            .collectAsState(initial = true)
 
         OverlayMinimizedContent(
             isMinimized = minimized,
             timerPaused = isTimerPaused,
             showTimerWhenMinimized = showTimerWhenMinimized,
+            workoutRecordingEnabled = workoutRecordingEnabled,
             location = location,
             isTread = isTread,
             powerLabel = power,
