@@ -289,10 +289,62 @@ class OverlaySensorViewModel(
     val avgCadence = mutableAvgCadence.asStateFlow()
     val avgHeartRate = mutableAvgHeartRate.asStateFlow()
 
+    val workoutRecorder = com.spop.poverlay.workout.WorkoutRecorder(this)
+    val workoutRepository = com.spop.poverlay.workout.WorkoutRepository(application)
+
+    private val mutableCompletedWorkoutSummary = MutableStateFlow<com.spop.poverlay.workout.WorkoutSummary?>(null)
+    val completedWorkoutSummary = mutableCompletedWorkoutSummary.asStateFlow()
+
+    private val mutableCurrentWorkoutEntity = MutableStateFlow<com.spop.poverlay.workout.WorkoutEntity?>(null)
+    val currentWorkoutEntity = mutableCurrentWorkoutEntity.asStateFlow()
+
+    private val mutableStravaUploadStatus = MutableStateFlow<String?>(null)
+    val stravaUploadStatus = mutableStravaUploadStatus.asStateFlow()
+
+    fun stopWorkout() {
+        val result = workoutRecorder.stopRecording()
+        timber.log.Timber.i("stopWorkout called, result=$result")
+        if (result != null) {
+            val (summary, samples) = result
+            val entity = workoutRepository.saveWorkout(summary, samples)
+            mutableCurrentWorkoutEntity.value = entity
+            mutableCompletedWorkoutSummary.value = summary
+            mutableStravaUploadStatus.value = entity.stravaStatus
+        }
+    }
+
+    fun dismissWorkoutSummary() {
+        mutableCompletedWorkoutSummary.value = null
+    }
+
+    fun uploadCurrentWorkoutToStrava() {
+        val entity = mutableCurrentWorkoutEntity.value ?: return
+        mutableStravaUploadStatus.value = "UPLOADING..."
+        launch(Dispatchers.IO) {
+            val client = com.spop.poverlay.workout.strava.StravaApiClient()
+            val token = "" // Can be set in settings
+            val fitFile = java.io.File(entity.fitFilePath)
+            val uploadResult = client.uploadFitFile(token, fitFile)
+            withContext(Dispatchers.Main) {
+                if (uploadResult.isSuccess) {
+                    val uploadId = uploadResult.getOrNull()?.id?.toString()
+                    workoutRepository.updateStravaStatus(entity.id, uploadId, "SYNCED")
+                    mutableStravaUploadStatus.value = "SYNCED"
+                } else {
+                    workoutRepository.updateStravaStatus(entity.id, null, "FAILED")
+                    mutableStravaUploadStatus.value = "FAILED"
+                }
+            }
+        }
+    }
+
     private fun updateSessionStats(power: Float, cadence: Float, resistance: Float, speed: Float, heartRate: Float) {
         val currentTime = System.currentTimeMillis()
         val deltaSeconds = (currentTime - lastUpdateTime) / 1000f
         lastUpdateTime = currentTime
+
+        val hrVal = heartRate.takeIf { it > 0f }?.toInt() ?: 0
+        workoutRecorder.updateTelemetry(power.toInt(), cadence.toInt(), speed, hrVal, resistance.toInt())
 
         // Calories follow the timer: they accumulate while it has elapsed time and restart
         // when it is reset (the UI tick also clears them if the sensors are silent).
