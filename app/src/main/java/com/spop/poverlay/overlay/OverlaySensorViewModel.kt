@@ -298,8 +298,8 @@ class OverlaySensorViewModel(
     private val mutableCurrentWorkoutEntity = MutableStateFlow<com.spop.poverlay.workout.WorkoutEntity?>(null)
     val currentWorkoutEntity = mutableCurrentWorkoutEntity.asStateFlow()
 
-    private val mutableStravaUploadStatus = MutableStateFlow<String?>(null)
-    val stravaUploadStatus = mutableStravaUploadStatus.asStateFlow()
+    private val mutableIntervalsIcuUploadStatus = MutableStateFlow<String?>(null)
+    val intervalsIcuUploadStatus = mutableIntervalsIcuUploadStatus.asStateFlow()
 
     fun stopWorkout() {
         val result = workoutRecorder.stopRecording()
@@ -309,7 +309,7 @@ class OverlaySensorViewModel(
             val entity = workoutRepository.saveWorkout(summary, samples)
             mutableCurrentWorkoutEntity.value = entity
             mutableCompletedWorkoutSummary.value = summary
-            mutableStravaUploadStatus.value = entity.stravaStatus
+            uploadCurrentWorkoutToIntervalsIcu()
         }
     }
 
@@ -317,24 +317,52 @@ class OverlaySensorViewModel(
         mutableCompletedWorkoutSummary.value = null
     }
 
-    fun uploadCurrentWorkoutToStrava() {
+    fun uploadCurrentWorkoutToIntervalsIcu() {
         val entity = mutableCurrentWorkoutEntity.value ?: return
-        mutableStravaUploadStatus.value = "UPLOADING..."
+        val preferences = com.spop.poverlay.ConfigurationRepository(application, object : androidx.lifecycle.LifecycleOwner {
+            override val lifecycle = androidx.lifecycle.LifecycleRegistry(this)
+        })
+        val apiKey = preferences.intervalsIcuApiKey.value
+        if (apiKey.isEmpty()) {
+            mutableIntervalsIcuUploadStatus.value = "NOT CONFIGURED"
+            return
+        }
+        mutableIntervalsIcuUploadStatus.value = "UPLOADING..."
         launch(Dispatchers.IO) {
-            val client = com.spop.poverlay.workout.strava.StravaApiClient()
-            val token = "" // Can be set in settings
+            val client = com.spop.poverlay.workout.intervals.IntervalsIcuApiClient()
             val fitFile = java.io.File(entity.fitFilePath)
-            val uploadResult = client.uploadFitFile(token, fitFile)
+            val result = client.uploadFitFile(apiKey, fitFile)
             withContext(Dispatchers.Main) {
-                if (uploadResult.isSuccess) {
-                    val uploadId = uploadResult.getOrNull()?.id?.toString()
-                    workoutRepository.updateStravaStatus(entity.id, uploadId, "SYNCED")
-                    mutableStravaUploadStatus.value = "SYNCED"
+                if (result.isSuccess) {
+                    mutableIntervalsIcuUploadStatus.value = "SYNCED"
                 } else {
-                    workoutRepository.updateStravaStatus(entity.id, null, "FAILED")
-                    mutableStravaUploadStatus.value = "FAILED"
+                    mutableIntervalsIcuUploadStatus.value = "FAILED"
                 }
             }
+        }
+    }
+
+    fun exportCurrentWorkoutFitFile(context: android.content.Context) {
+        val entity = mutableCurrentWorkoutEntity.value ?: return
+        val fitFile = java.io.File(entity.fitFilePath)
+        if (!fitFile.exists()) return
+
+        runCatching {
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.calibration-files",
+                fitFile
+            )
+            val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "application/fit"
+                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = android.content.Intent.createChooser(shareIntent, "Share or Upload .FIT Workout File")
+            chooser.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(chooser)
+        }.onFailure { e ->
+            timber.log.Timber.e(e, "Failed to share FIT file")
         }
     }
 

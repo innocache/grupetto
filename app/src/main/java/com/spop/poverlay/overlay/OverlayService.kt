@@ -383,12 +383,12 @@ class OverlayService : LifecycleEnabledService() {
                                 ViewCompositionStrategy.DisposeOnLifecycleDestroyed(this@OverlayService)
                             )
                             setContent {
-                                val stravaStatus = sensorViewModel.stravaUploadStatus.collectAsState().value
+                                val intervalsStatus = sensorViewModel.intervalsIcuUploadStatus.collectAsState().value
                                 com.spop.poverlay.overlay.composables.WorkoutSummaryDialog(
                                     summary = summary,
-                                    stravaStatus = stravaStatus,
-                                    onUploadStrava = { sensorViewModel.uploadCurrentWorkoutToStrava() },
-                                    onExportFit = {},
+                                    intervalsStatus = intervalsStatus,
+                                    onUploadIntervals = { sensorViewModel.uploadCurrentWorkoutToIntervalsIcu() },
+                                    onExportFit = { sensorViewModel.exportCurrentWorkoutFitFile(this@OverlayService) },
                                     onDismiss = { sensorViewModel.dismissWorkoutSummary() }
                                 )
                             }
