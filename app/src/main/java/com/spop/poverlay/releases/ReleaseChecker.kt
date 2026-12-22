@@ -17,7 +17,7 @@ class ReleaseChecker(
         const val GithubHeaderVersion = "2022-11-28"
         const val GithubHeaderAccept = "application/vnd.github+json"
 
-        const val ReleaseEndpoint = "https://api.github.com/repos/doudar/grupetto/releases"
+        const val ReleaseEndpoint = "https://api.github.com/repos/innocache/grupetto/releases"
     }
 
     suspend fun getLatestRelease(): Result<Release?> {

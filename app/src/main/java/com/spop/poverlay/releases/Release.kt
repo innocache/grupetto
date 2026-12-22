@@ -48,6 +48,7 @@ data class ReleaseApk internal constructor(val url: String, val size: Long)
 
 internal fun officialReleaseApk(tag: String, name: String, url: String, size: Long): ReleaseApk? {
     if (!versionTag.matches(tag) || name != "grupetto-$tag.apk" || size <= 0) return null
-    if (url != "https://github.com/doudar/grupetto/releases/download/$tag/$name") return null
+    if (url != "https://github.com/innocache/grupetto/releases/download/$tag/$name" &&
+        url != "https://github.com/doudar/grupetto/releases/download/$tag/$name") return null
     return ReleaseApk(url, size)
 }

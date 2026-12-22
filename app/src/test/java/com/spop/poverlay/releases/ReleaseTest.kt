@@ -28,9 +28,9 @@ class ReleaseTest {
     @Test fun requiresTheOfficialAssetForTheSelectedTag() {
         val tag = "v1.2.3"
         val name = "grupetto-$tag.apk"
-        val url = "https://github.com/doudar/grupetto/releases/download/$tag/$name"
+        val url = "https://github.com/innocache/grupetto/releases/download/$tag/$name"
         assertEquals(ReleaseApk(url, 123), officialReleaseApk(tag, name, url, 123))
-        assertNull(officialReleaseApk(tag, name, url.replace("doudar", "fork"), 123))
+        assertNull(officialReleaseApk(tag, name, url.replace("innocache", "fork"), 123))
         assertNull(officialReleaseApk(tag, name, url.replace("https:", "http:"), 123))
         assertNull(officialReleaseApk(tag, "app-debug.apk", url, 123))
         assertNull(officialReleaseApk("v1.2.4", name, url, 123))
