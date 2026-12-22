@@ -5,7 +5,6 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
-import os
 import zipfile
 
 import apk_artifact as artifact
@@ -16,7 +15,6 @@ DEBUG_CERT = "b" * 64
 
 class ArtifactTests(unittest.TestCase):
     def setUp(self):
-        os.environ["GITHUB_REPOSITORY"] = "doudar/grupetto"
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
@@ -144,7 +142,6 @@ class ArtifactTests(unittest.TestCase):
 class WorkflowContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        os.environ["GITHUB_REPOSITORY"] = "doudar/grupetto"
         cls.workflow = (Path(__file__).resolve().parents[1] / "workflows/android.yml").read_text()
 
     def test_release_validates_actual_input_before_any_publication_side_effect(self):
@@ -168,6 +165,15 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("path: ci-artifact/", self.workflow)
         self.assertIn("if-no-files-found: error", self.workflow)
         self.assertNotIn("pull_request_target", self.workflow)
+
+    def test_release_job_runs_for_this_repository_production_signed_builds(self):
+        release = self.workflow.split("\n  release:\n", 1)[1].split("\n  calibration-persistence-tests:", 1)[0]
+        condition = release.split("    if: ", 1)[1].splitlines()[0]
+        self.assertIn("needs.build.outputs.SIGNING_MODE == 'production'", condition)
+        self.assertNotIn("doudar/grupetto", condition)
+        signing = self.workflow.split("- name: Configure production signing", 1)[1].split("- name:", 1)[0]
+        self.assertNotIn("doudar/grupetto", signing)
+        self.assertIn("echo \"mode=production\"", signing)
 
 
 if __name__ == "__main__":
