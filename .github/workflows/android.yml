@@ -3,8 +3,10 @@ name: Android CI/CD
 on:
   push:
     branches: [ "develop", "main" ]
+    tags: [ "v*" ]
   pull_request:
     branches: [ "develop", "main" ]
+  workflow_dispatch:
 
 # Both release branches share tags; hold the lock from allocation through upload.
 # PR builds have their own group and never block a publication.
@@ -152,7 +154,7 @@ jobs:
         if-no-files-found: error
 
   release:
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main') && needs.build.outputs.SIGNING_MODE == 'production'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     needs: [build, calibration-persistence-tests]
     runs-on: ubuntu-latest
     permissions:
