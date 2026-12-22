@@ -156,7 +156,8 @@ class WorkflowContractTests(unittest.TestCase):
 
     def test_fork_credentials_are_guarded_and_fallback_artifacts_cannot_be_released(self):
         production = self.workflow.split("- name: Configure production signing", 1)[1].split("- name:", 1)[0]
-        self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", production)
+        self.assertIn("if: github.event_name != 'pull_request'", production)
+        self.assertNotIn("github.event.pull_request.head.repo.full_name", production)
         self.assertIn("echo \"mode=production\"", production)
         fallback = self.workflow.split("- name: Configure disposable debug fallback", 1)[1].split("- name:", 1)[0]
         self.assertNotIn("secrets.", fallback)
