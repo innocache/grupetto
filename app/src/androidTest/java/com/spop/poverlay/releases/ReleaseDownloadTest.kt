@@ -16,7 +16,7 @@ import java.util.Date
 class ReleaseDownloadTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val tag = "v99.0.0"
-    private val url = "https://github.com/doudar/grupetto/releases/download/$tag/grupetto-$tag.apk"
+    private val url = "https://github.com/innocache/grupetto/releases/download/$tag/grupetto-$tag.apk"
 
     @Test fun incompleteAndInvalidDownloadsNeverBecomeInstallable() = runBlocking {
         val bytes = "incomplete".toByteArray()
