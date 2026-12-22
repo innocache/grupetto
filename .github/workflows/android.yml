@@ -24,6 +24,7 @@ jobs:
       NEW_VERSION_CODE: ${{ steps.version_info.outputs.NEW_VERSION_CODE }}
       SOURCE_SHA: ${{ steps.version_info.outputs.SOURCE_SHA }}
       SIGNING_MODE: ${{ steps.signing.outputs.mode }}
+      SIGNING_CERTIFICATE: ${{ steps.signing.outputs.certificate }}
 
     steps:
     - name: Checkout code
@@ -77,6 +78,13 @@ jobs:
         keyAlias=$KEY_ALIAS
         keyPassword=$KEY_PASSWORD
         EOF
+        CERT=$(keytool -exportcert -keystore app/release.keystore -storetype PKCS12 \
+          -storepass:env KEY_STORE_PASSWORD -alias "$KEY_ALIAS" | sha256sum | cut -d ' ' -f1)
+        if [[ ! "$CERT" =~ ^[0-9a-f]{64}$ ]]; then
+          echo "::error::Could not determine the production signing certificate fingerprint"
+          exit 1
+        fi
+        echo "certificate=$CERT" >> "$GITHUB_OUTPUT"
         echo "mode=production" >> "$GITHUB_OUTPUT"
 
     - name: Configure disposable debug fallback for unprivileged PR build
@@ -127,6 +135,7 @@ jobs:
       env:
         SIGNING_MODE: ${{ steps.signing.outputs.mode == 'production' && 'production' || 'debug-fallback' }}
         DEBUG_CERTIFICATE: ${{ steps.debug_signing.outputs.certificate }}
+        PRODUCTION_CERTIFICATE: ${{ steps.signing.outputs.certificate }}
         SOURCE_SHA: ${{ steps.version_info.outputs.SOURCE_SHA }}
       run: |
         set -euo pipefail
@@ -134,7 +143,7 @@ jobs:
         python3 .github/scripts/apk_artifact.py stage --tools "$TOOLS" \
           --apk app/build/outputs/apk/release/app-release.apk --directory ci-artifact \
           --mode "$SIGNING_MODE" --event "$GITHUB_EVENT_NAME" --source-sha "$SOURCE_SHA" \
-          --debug-certificate "$DEBUG_CERTIFICATE"
+          --debug-certificate "$DEBUG_CERTIFICATE" --production-certificate "$PRODUCTION_CERTIFICATE"
 
     - name: List APK outputs
       run: |
@@ -187,12 +196,14 @@ jobs:
         SOURCE_SHA: ${{ needs.build.outputs.SOURCE_SHA }}
         VERSION_CODE: ${{ needs.build.outputs.NEW_VERSION_CODE }}
         VERSION_NAME: ${{ needs.build.outputs.TAG_NAME }}
+        PRODUCTION_CERTIFICATE: ${{ needs.build.outputs.SIGNING_CERTIFICATE }}
       run: |
         set -euo pipefail
         TOOLS=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
         python3 .github/scripts/apk_artifact.py validate-release --tools "$TOOLS" \
           --directory release-artifact --source-sha "$SOURCE_SHA" \
-          --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" --output "$GITHUB_OUTPUT"
+          --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" --output "$GITHUB_OUTPUT" \
+          --production-certificate "$PRODUCTION_CERTIFICATE"
 
     - name: Generate release notes from the built revision
       env:
