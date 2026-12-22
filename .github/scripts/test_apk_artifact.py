@@ -11,6 +11,7 @@ import apk_artifact as artifact
 
 SOURCE = "a" * 40
 DEBUG_CERT = "b" * 64
+PRODUCTION_CERT = "c" * 64
 
 
 class ArtifactTests(unittest.TestCase):
@@ -24,18 +25,20 @@ class ArtifactTests(unittest.TestCase):
         self.tools = self.root / "tools"
         self.directory = self.root / "ci-artifact"
 
-    def tool_results(self, certificate=artifact.PRODUCTION_CERT, package=artifact.PACKAGE, code=53):
+    def tool_results(self, certificate=PRODUCTION_CERT, package=artifact.PACKAGE, code=53):
         return [f"Number of signers: 1\nSigner #1 certificate SHA-256 digest: {certificate}\n",
                 f"package: name='{package}' versionCode='{code}' versionName='v0.0.51'\n"]
 
-    def stage(self, mode="production", event="pull_request", certificate=artifact.PRODUCTION_CERT,
+    def stage(self, mode="production", event="pull_request", certificate=PRODUCTION_CERT,
               debug_certificate=None):
         with patch.object(artifact, "tool_output", side_effect=self.tool_results(certificate)):
-            return artifact.stage(self.apk, self.directory, self.tools, mode, event, SOURCE, debug_certificate)
+            return artifact.stage(self.apk, self.directory, self.tools, mode, event, SOURCE,
+                                 debug_certificate, PRODUCTION_CERT)
 
     def validate(self, directory=None, source=SOURCE, code=53, name="v0.0.51"):
         with patch.object(artifact, "tool_output", side_effect=self.tool_results()):
-            return artifact.validate_release(directory or self.directory, self.tools, source, code, name)
+            return artifact.validate_release(directory or self.directory, self.tools, source, code, name,
+                                             PRODUCTION_CERT)
 
     def test_flat_uploaded_directory_survives_zip_download_and_has_actual_release_path(self):
         self.stage()
@@ -72,29 +75,40 @@ class ArtifactTests(unittest.TestCase):
     def test_production_certificate_match_passes_for_release_and_peloton_preview(self):
         for event in ("push", "pull_request"):
             with self.subTest(event=event), patch.object(artifact, "tool_output", side_effect=self.tool_results()):
-                metadata, _ = artifact.verify(self.apk, self.tools, "production", event)
-                self.assertEqual(metadata["certificate_sha256"], artifact.PRODUCTION_CERT)
+                metadata, _ = artifact.verify(self.apk, self.tools, "production", event,
+                                              production_certificate=PRODUCTION_CERT)
+                self.assertEqual(metadata["certificate_sha256"], PRODUCTION_CERT)
 
     def test_production_certificate_mismatch_is_always_rejected(self):
         for event in ("push", "pull_request"):
             with self.subTest(event=event), patch.object(artifact, "tool_output", side_effect=self.tool_results(DEBUG_CERT)):
                 with self.assertRaisesRegex(ValueError, "signing certificate"):
-                    artifact.verify(self.apk, self.tools, "production", event)
+                    artifact.verify(self.apk, self.tools, "production", event,
+                                    production_certificate=PRODUCTION_CERT)
+
+    def test_production_verification_requires_a_valid_keystore_fingerprint(self):
+        for fingerprint in (None, "not-a-fingerprint", "A" * 64):
+            with self.subTest(fingerprint=fingerprint), self.assertRaisesRegex(
+                    ValueError, "configured keystore"):
+                artifact.verify(self.apk, self.tools, "production", "push",
+                                production_certificate=fingerprint)
 
     def test_ci_build_tools_v2_signer_prefix_and_repeated_scheme_certificates(self):
-        for signing in (f"Number of signers: 1\nV2 Signer: certificate SHA-256 digest: {artifact.PRODUCTION_CERT}\n",
-                        f"Number of signers: 1\nV2 Signer: certificate SHA-256 digest: {artifact.PRODUCTION_CERT}\n"
-                        f"V3 Signer: certificate SHA-256 digest: {artifact.PRODUCTION_CERT}\n"):
+        for signing in (f"Number of signers: 1\nV2 Signer: certificate SHA-256 digest: {PRODUCTION_CERT}\n",
+                        f"Number of signers: 1\nV2 Signer: certificate SHA-256 digest: {PRODUCTION_CERT}\n"
+                        f"V3 Signer: certificate SHA-256 digest: {PRODUCTION_CERT}\n"):
             results = [signing, self.tool_results()[1]]
             with self.subTest(signing=signing), patch.object(artifact, "tool_output", side_effect=results):
-                metadata, _ = artifact.verify(self.apk, self.tools, "production", "pull_request")
-                self.assertEqual(metadata["certificate_sha256"], artifact.PRODUCTION_CERT)
+                metadata, _ = artifact.verify(self.apk, self.tools, "production", "pull_request",
+                                              production_certificate=PRODUCTION_CERT)
+                self.assertEqual(metadata["certificate_sha256"], PRODUCTION_CERT)
 
     def test_multiple_signers_cannot_pass_even_if_they_share_the_expected_certificate(self):
-        signing = f"Number of signers: 2\nSigner #1 certificate SHA-256 digest: {artifact.PRODUCTION_CERT}\n"
+        signing = f"Number of signers: 2\nSigner #1 certificate SHA-256 digest: {PRODUCTION_CERT}\n"
         with patch.object(artifact, "tool_output", return_value=signing):
             with self.assertRaisesRegex(ValueError, "signing certificate"):
-                artifact.verify(self.apk, self.tools, "production", "push")
+                artifact.verify(self.apk, self.tools, "production", "push",
+                                production_certificate=PRODUCTION_CERT)
 
     def test_no_secret_pr_fallback_is_verified_and_clearly_separate(self):
         metadata = self.stage("debug-fallback", certificate=DEBUG_CERT, debug_certificate=DEBUG_CERT)
@@ -107,12 +121,13 @@ class ArtifactTests(unittest.TestCase):
 
     def test_debug_fallback_requires_pr_event_and_matching_disposable_key(self):
         cases = [("push", DEBUG_CERT), ("workflow_dispatch", DEBUG_CERT), ("pull_request", None),
-                 ("pull_request", artifact.PRODUCTION_CERT), ("pull_request", "c" * 64)]
+                 ("pull_request", PRODUCTION_CERT), ("pull_request", "d" * 64)]
         for event, expected in cases:
             with self.subTest(event=event, expected=expected), patch.object(
                     artifact, "tool_output", side_effect=self.tool_results(DEBUG_CERT)):
                 with self.assertRaises(ValueError):
-                    artifact.verify(self.apk, self.tools, "debug-fallback", event, expected)
+                    artifact.verify(self.apk, self.tools, "debug-fallback", event, expected,
+                                    production_certificate=PRODUCTION_CERT)
 
     def test_unexpected_package_old_code_and_multiple_signers_are_rejected(self):
         cases = [self.tool_results(package="other.package"), self.tool_results(code=51),
@@ -120,7 +135,8 @@ class ArtifactTests(unittest.TestCase):
         for result in cases:
             with self.subTest(result=result), patch.object(artifact, "tool_output", side_effect=result):
                 with self.assertRaises(ValueError):
-                    artifact.verify(self.apk, self.tools, "production", "push")
+                    artifact.verify(self.apk, self.tools, "production", "push",
+                                    production_certificate=PRODUCTION_CERT)
 
     def test_release_rejects_tampered_bytes_source_version_and_debug_manifest(self):
         self.stage()
@@ -159,6 +175,8 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("if: github.event_name != 'pull_request'", production)
         self.assertNotIn("github.event.pull_request.head.repo.full_name", production)
         self.assertIn("echo \"mode=production\"", production)
+        self.assertIn("keytool -exportcert", production)
+        self.assertIn('echo "certificate=$CERT" >> "$GITHUB_OUTPUT"', production)
         fallback = self.workflow.split("- name: Configure disposable debug fallback", 1)[1].split("- name:", 1)[0]
         self.assertNotIn("secrets.", fallback)
         self.assertIn("github.event_name == 'pull_request'", fallback)
@@ -175,6 +193,8 @@ class WorkflowContractTests(unittest.TestCase):
         signing = self.workflow.split("- name: Configure production signing", 1)[1].split("- name:", 1)[0]
         self.assertNotIn("doudar/grupetto", signing)
         self.assertIn("echo \"mode=production\"", signing)
+        self.assertIn("SIGNING_CERTIFICATE: ${{ steps.signing.outputs.certificate }}", self.workflow)
+        self.assertIn('--production-certificate "$PRODUCTION_CERTIFICATE"', self.workflow)
 
 
 if __name__ == "__main__":
