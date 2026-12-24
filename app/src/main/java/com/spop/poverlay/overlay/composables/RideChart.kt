@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.spop.poverlay.overlay.MetricType
@@ -39,11 +41,17 @@ internal fun RideChart(
     Spacer(modifier.drawWithCache {
         val firstTick = (frame.lastOrNull()?.tick ?: 0L) - OverlaySensorViewModel.GraphMaxDataPoints + 1
         val strokeWidth = 2.dp.toPx()
-        val stroke = Stroke(strokeWidth)
+        val stroke = Stroke(
+            width = strokeWidth,
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round
+        )
         val inset = strokeWidth / 2
         val height = (size.height - strokeWidth).coerceAtLeast(0f)
         val width = (size.width - strokeWidth).coerceAtLeast(0f)
         val tickWidth = width / (OverlaySensorViewModel.GraphMaxDataPoints - 1)
+
+        val lastTicks = mutableMapOf<Path, Long>()
 
         fun append(
             path: Path,
@@ -53,10 +61,16 @@ internal fun RideChart(
             endValue: Float,
             scale: Float,
         ) {
-            path.moveTo(inset + ((from.tick - firstTick) * tickWidth).coerceIn(0f, width),
-                inset + height * (1f - (startValue / scale).coerceIn(0f, 1f)))
-            path.lineTo(inset + ((to.tick - firstTick) * tickWidth).coerceIn(0f, width),
-                inset + height * (1f - (endValue / scale).coerceIn(0f, 1f)))
+            val fromX = inset + ((from.tick - firstTick) * tickWidth).coerceIn(0f, width)
+            val fromY = inset + height * (1f - (startValue / scale).coerceIn(0f, 1f))
+            val toX = inset + ((to.tick - firstTick) * tickWidth).coerceIn(0f, width)
+            val toY = inset + height * (1f - (endValue / scale).coerceIn(0f, 1f))
+
+            if (lastTicks[path] != from.tick) {
+                path.moveTo(fromX, fromY)
+            }
+            path.lineTo(toX, toY)
+            lastTicks[path] = to.tick
         }
 
         val powerPaths = List(bands.size + 1) { Path() }
@@ -65,7 +79,8 @@ internal fun RideChart(
         for (index in 1 until frame.size) {
             val from = frame[index - 1]
             val to = frame[index]
-            if (from.tick < firstTick || to.tick - from.tick > 2L) continue
+            // Allow bridging minor sensor gaps up to 10 ticks (5 seconds) during continuous riding.
+            if (from.tick < firstTick || to.tick - from.tick > 10L) continue
             if (MetricType.POWER in visibleTraces && from.power != null && to.power != null) {
                 val colorIndex = bands.indexOfLast { from.power >= it.lowerBound } + 1
                 append(powerPaths[colorIndex], from, to, from.power, to.power, maxPower)
