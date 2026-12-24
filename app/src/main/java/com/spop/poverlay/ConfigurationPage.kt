@@ -179,7 +179,6 @@ fun ConfigurationPage(viewModel: ConfigurationViewModel) {
                 if (advanced) {
                     // One page per section, chosen on the left; everything Basic already has stays on Basic.
                     val sections = listOfNotNull(
-                    val sections = listOfNotNull(
                         ("trainer" to "Trainer tuning").takeIf { bike.connected || viewModel.supportsManualSimulationGuidance },
                         ("power" to "Power & calibration").takeUnless { diagnosticsOnly },
                         ("heart" to "Heart rate").takeUnless { diagnosticsOnly },
