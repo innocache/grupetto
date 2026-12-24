@@ -1828,12 +1828,16 @@ class BleServer(
                     if (manualSimulationGuidance?.enabled == true) {
                         synchronized(this@BleServer) {
                             if (isActive) {
-                                manualSimulationGuidance.updateResistance(buffers?.resistance?.lastOrNull())
+                                val latestResistance = buffers?.resistance?.lastOrNull { it.isFinite() }
+                                if (latestResistance != null) {
+                                    manualSimulationGuidance.updateResistance(latestResistance)
+                                }
                                 manualSimulationGuidance.updateSpeed(
                                     buffers?.cadence?.lastOrNull(),
                                     buffers?.speed?.lastOrNull(),
                                     latestPower,
                                     now,
+                                    latestResistance,
                                 )
                             }
                         }

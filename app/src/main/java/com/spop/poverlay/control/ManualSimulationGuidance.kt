@@ -33,6 +33,7 @@ class ManualSimulationGuidance(
 
     private var owner: String? = null
     private var hasResistanceReading = false
+    private var lastResistance: Float? = null
     private var baseline = initialBaseline.coerceIn(0, 100)
     private var paused = false
     private var terrainOffset: Float? = null
@@ -86,9 +87,15 @@ class ManualSimulationGuidance(
             return
         }
 
+        val currentResistance = resistance?.takeIf { it.isFinite() && it in 0f..100f } ?: lastResistance
+        if (currentResistance != null) {
+            lastResistance = currentResistance
+            hasResistanceReading = true
+        }
+
         // Invert the manual target mapping only when the app supplies no terrain.
-        val gradeOffset = if (liveTerrain == null && resistance != null && resistance in 0f..100f) {
-            (resistance - baseline) / Simulation.RESISTANCE_POINTS_PER_GRADE_PERCENT
+        val gradeOffset = if (liveTerrain == null && currentResistance != null && currentResistance in 0f..100f) {
+            (currentResistance - baseline) / Simulation.RESISTANCE_POINTS_PER_GRADE_PERCENT
         } else 0f
         val previousSpeed = speedMps
         val elapsedSeconds = ((nowMs - (lastSpeedSampleMs ?: nowMs)).coerceIn(0L, 2_000L)) / 1_000f
@@ -142,8 +149,13 @@ class ManualSimulationGuidance(
     @Synchronized
     fun updateResistance(value: Float?) {
         if (!enabled) return
-        hasResistanceReading = value != null && value in 0f..100f
-        if (!hasResistanceReading) reset()
+        hasResistanceReading = value != null && value.isFinite() && value in 0f..100f
+        if (hasResistanceReading) {
+            lastResistance = value
+        } else {
+            lastResistance = null
+            reset()
+        }
     }
 
     @Synchronized
@@ -221,6 +233,7 @@ class ManualSimulationGuidance(
         paused = false
         terrainOffset = null
         terrain = null
+        lastResistance = null
         mutableTarget.value = null
         if (!useFlatRoad) clearSpeed()
     }
