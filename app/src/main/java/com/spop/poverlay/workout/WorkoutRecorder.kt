@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import java.io.File
 import kotlin.math.max
 
@@ -21,7 +22,7 @@ enum class WorkoutState {
 
 /**
  * Manages workout recording lifecycle, 1 Hz telemetry sampling, auto-pause behavior,
- * and crash-resilient disk buffer persistence.
+ * thread-safe sample buffer management, and crash-resilient disk persistence with auto-recovery.
  */
 class WorkoutRecorder(
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default),
@@ -64,9 +65,15 @@ class WorkoutRecorder(
 
     private val recordedSamples = mutableListOf<WorkoutRecordSample>()
 
+    init {
+        restoreFromDiskBuffer()
+    }
+
+    @Synchronized
     fun startRecording() {
         if (_workoutState.value == WorkoutState.Recording || _workoutState.value == WorkoutState.Paused) return
 
+        Timber.i("WorkoutRecorder: Starting new recording session")
         recordedSamples.clear()
         _elapsedDurationSec.value = 0L
         _movingDurationSec.value = 0L
@@ -76,38 +83,44 @@ class WorkoutRecorder(
         isAutoPaused = false
         startTimeMs = System.currentTimeMillis()
 
-        _workoutState.value = WorkoutState.Recording
+        setWorkoutState(WorkoutState.Recording, "User started recording")
         startSamplingJob()
     }
 
+    @Synchronized
     fun pauseRecording() {
         if (_workoutState.value == WorkoutState.Recording) {
-            _workoutState.value = WorkoutState.Paused
             isAutoPaused = false
+            setWorkoutState(WorkoutState.Paused, "User paused recording")
         }
     }
 
+    @Synchronized
     fun resumeRecording() {
         if (_workoutState.value == WorkoutState.Paused) {
-            _workoutState.value = WorkoutState.Recording
             isAutoPaused = false
             zeroCadenceDurationSec = 0
+            setWorkoutState(WorkoutState.Recording, "User resumed recording")
         }
     }
 
+    @Synchronized
     fun stopRecording(): Pair<WorkoutSummary, List<WorkoutRecordSample>>? {
-        if (_workoutState.value == WorkoutState.Idle && recordedSamples.isEmpty()) return null
+        val samplesCopy = synchronized(recordedSamples) { recordedSamples.toList() }
+        if (_workoutState.value == WorkoutState.Idle && samplesCopy.isEmpty()) return null
 
         val endTimeMs = System.currentTimeMillis()
-        _workoutState.value = WorkoutState.Stopped
+        setWorkoutState(WorkoutState.Stopped, "User stopped recording")
         timerJob?.cancel()
         timerJob = null
 
-        val samplesCopy = recordedSamples.toList()
-        val summary = calculateSummary(startTimeMs, endTimeMs, samplesCopy)
+        val summary = calculateSummary(if (startTimeMs > 0) startTimeMs else endTimeMs - (samplesCopy.size * 1000L), endTimeMs, samplesCopy)
 
         // Clear temporary buffer file on successful stop
-        bufferFile?.delete()
+        runCatching { bufferFile?.delete() }
+
+        Timber.i("WorkoutRecorder: Recording stopped. Saved %d samples, duration=%ds, work=%d kJ",
+            samplesCopy.size, summary.movingDurationSec, summary.totalWorkJoules / 1000)
 
         return Pair(summary, samplesCopy)
     }
@@ -128,12 +141,25 @@ class WorkoutRecorder(
         _currentHeartRate.value = heartRateBpm.coerceAtLeast(0)
     }
 
+    private fun setWorkoutState(newState: WorkoutState, reason: String) {
+        val oldState = _workoutState.value
+        if (oldState == newState) return
+        _workoutState.value = newState
+        Timber.i("WorkoutRecorder state transition: %s -> %s (reason: %s, cadence=%d, power=%d)",
+            oldState, newState, reason, _currentCadence.value, _currentPower.value)
+    }
+
     private fun startSamplingJob() {
         timerJob?.cancel()
         timerJob = scope.launch {
+            Timber.i("WorkoutRecorder: Sampling job started")
             while (isActive && _workoutState.value != WorkoutState.Stopped) {
                 delay(1000L)
-                tickOneSecond()
+                runCatching {
+                    tickOneSecond()
+                }.onFailure { e ->
+                    Timber.e(e, "WorkoutRecorder: Error during 1Hz sampling tick")
+                }
             }
         }
     }
@@ -153,14 +179,14 @@ class WorkoutRecorder(
             if (cadence == 0) {
                 zeroCadenceDurationSec++
                 if (zeroCadenceDurationSec >= autoPauseThresholdSec && _workoutState.value == WorkoutState.Recording) {
-                    _workoutState.value = WorkoutState.Paused
                     isAutoPaused = true
+                    setWorkoutState(WorkoutState.Paused, "Auto-paused due to 0 RPM cadence for ${autoPauseThresholdSec}s")
                 }
             } else {
                 zeroCadenceDurationSec = 0
                 if (isAutoPaused && _workoutState.value == WorkoutState.Paused) {
-                    _workoutState.value = WorkoutState.Recording
                     isAutoPaused = false
+                    setWorkoutState(WorkoutState.Recording, "Auto-resumed as cadence detected ($cadence RPM)")
                 }
             }
         }
@@ -183,7 +209,10 @@ class WorkoutRecorder(
                 heartRateBpm = hr,
                 cumulativeDistanceMeters = _currentDistanceMeters.value
             )
-            recordedSamples.add(sample)
+
+            synchronized(recordedSamples) {
+                recordedSamples.add(sample)
+            }
 
             // Periodically buffer to disk every 5 samples
             if (recordedSamples.size % 5 == 0) {
@@ -195,12 +224,53 @@ class WorkoutRecorder(
     private fun flushBufferToDisk() {
         bufferFile?.let { file ->
             runCatching {
+                val samplesCopy = synchronized(recordedSamples) { recordedSamples.toList() }
                 file.bufferedWriter().use { writer ->
-                    for (sample in recordedSamples) {
+                    for (sample in samplesCopy) {
                         writer.write("${sample.timestampMs},${sample.powerWatts},${sample.cadenceRpm},${sample.speedKmh},${sample.heartRateBpm},${sample.cumulativeDistanceMeters}\n")
                     }
                 }
+            }.onFailure { e ->
+                Timber.e(e, "WorkoutRecorder: Failed to flush buffer file")
             }
+        }
+    }
+
+    private fun restoreFromDiskBuffer() {
+        val file = bufferFile ?: return
+        if (!file.exists() || file.length() == 0L) return
+
+        runCatching {
+            val restored = mutableListOf<WorkoutRecordSample>()
+            file.forEachLine { line ->
+                val parts = line.split(",")
+                if (parts.size >= 6) {
+                    val sample = WorkoutRecordSample(
+                        timestampMs = parts[0].toLongOrNull() ?: 0L,
+                        powerWatts = parts[1].toIntOrNull() ?: 0,
+                        cadenceRpm = parts[2].toIntOrNull() ?: 0,
+                        speedKmh = parts[3].toFloatOrNull() ?: 0f,
+                        heartRateBpm = parts[4].toIntOrNull() ?: 0,
+                        cumulativeDistanceMeters = parts[5].toFloatOrNull() ?: 0f
+                    )
+                    restored.add(sample)
+                }
+            }
+            if (restored.isNotEmpty()) {
+                synchronized(recordedSamples) {
+                    recordedSamples.clear()
+                    recordedSamples.addAll(restored)
+                }
+                startTimeMs = restored.first().timestampMs
+                _movingDurationSec.value = restored.size.toLong()
+                _elapsedDurationSec.value = (restored.last().timestampMs - startTimeMs) / 1000L
+                _currentWorkJoules.value = restored.sumOf { it.powerWatts.toLong() }
+                _currentDistanceMeters.value = restored.last().cumulativeDistanceMeters
+                setWorkoutState(WorkoutState.Paused, "Recovered ${restored.size} samples from crash buffer file")
+                Timber.i("WorkoutRecorder: Recovered %d samples from buffer file after process restart", restored.size)
+            }
+        }.onFailure { e ->
+            Timber.e(e, "WorkoutRecorder: Error recovering buffer file")
         }
     }
 
@@ -209,7 +279,7 @@ class WorkoutRecorder(
         endMs: Long,
         samples: List<WorkoutRecordSample>
     ): WorkoutSummary {
-        val totalSec = (endMs - startMs) / 1000L
+        val totalSec = max(1L, (endMs - startMs) / 1000L)
         val movingSec = _movingDurationSec.value
         val totalWork = _currentWorkJoules.value
         val totalDist = _currentDistanceMeters.value
@@ -220,14 +290,13 @@ class WorkoutRecorder(
         val avgCadence = if (samples.isNotEmpty()) samples.map { it.cadenceRpm }.average().toInt() else 0
         val maxCadence = if (samples.isNotEmpty()) samples.maxOf { it.cadenceRpm } else 0
 
-        val validHrSamples = samples.filter { it.heartRateBpm > 0 }
-        val avgHr = if (validHrSamples.isNotEmpty()) validHrSamples.map { it.heartRateBpm }.average().toInt() else 0
-        val maxHr = if (validHrSamples.isNotEmpty()) validHrSamples.maxOf { it.heartRateBpm } else 0
+        val avgHeartRate = if (samples.isNotEmpty()) samples.map { it.heartRateBpm }.filter { it > 0 }.let { if (it.isNotEmpty()) it.average().toInt() else 0 } else 0
+        val maxHeartRate = if (samples.isNotEmpty()) samples.maxOf { it.heartRateBpm } else 0
 
         return WorkoutSummary(
             startTimeMs = startMs,
             endTimeMs = endMs,
-            totalDurationSec = max(1L, totalSec),
+            totalDurationSec = totalSec,
             movingDurationSec = movingSec,
             totalWorkJoules = totalWork,
             totalDistanceMeters = totalDist,
@@ -235,8 +304,8 @@ class WorkoutRecorder(
             maxPowerWatts = maxPower,
             avgCadenceRpm = avgCadence,
             maxCadenceRpm = maxCadence,
-            avgHeartRateBpm = avgHr,
-            maxHeartRateBpm = maxHr
+            avgHeartRateBpm = avgHeartRate,
+            maxHeartRateBpm = maxHeartRate
         )
     }
 }

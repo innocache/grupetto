@@ -103,6 +103,7 @@ class GrupettoApplication : Application() {
             !getSharedPreferences(ConfigurationRepository.SharedPrefsName, MODE_PRIVATE)
                 .getString(ConfigurationRepository.Preferences.SerialNumber.key, null).isNullOrEmpty()
         )
+        setupUncaughtExceptionHandler()
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
         }
@@ -187,5 +188,17 @@ class GrupettoApplication : Application() {
                 withContext(Dispatchers.Main.immediate) { bikeCalibration.stopIfCollecting() }
             }
         )
+    }
+
+    private fun setupUncaughtExceptionHandler() {
+        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            Timber.e(throwable, "UNCAUGHT CRASH IN THREAD %s", thread.name)
+            runCatching {
+                val crashFile = java.io.File(filesDir, "crash_log.txt")
+                crashFile.appendText("${java.util.Date()}: [${thread.name}] ${throwable.stackTraceToString()}\n\n")
+            }
+            defaultHandler?.uncaughtException(thread, throwable)
+        }
     }
 }
