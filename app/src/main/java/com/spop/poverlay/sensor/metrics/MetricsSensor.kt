@@ -74,7 +74,7 @@ internal class MetricsSensor : EquipmentReader() {
 }
 
 internal fun Parcel.metricsEvent(): Bundle? {
-    if (readInt() != 0) {
+    return if (readInt() != 0) {
         val bundle = readBundle(MetricsCallback::class.java.classLoader)
         bundle?.classLoader = MetricsCallback::class.java.classLoader
         bundle
