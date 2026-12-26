@@ -132,7 +132,7 @@ class MetricsSensorTest {
             sensor.send(update(240.0, 80.0, 101.0))
             assertEquals("Invalid bike data", sensor.waitingReason)
             sensor.send { it.writeInt(4); it.writeInt(0); it.writeInt(0) } // Invalid Bundle magic.
-            assertEquals("Unreadable data", sensor.waitingReason)
+            assertTrue(sensor.waitingReason, sensor.waitingReason.startsWith("Unreadable data ("))
             yield()
             assertFalse(firstPower.isCompleted)
             assertFalse(frame.isCompleted)
