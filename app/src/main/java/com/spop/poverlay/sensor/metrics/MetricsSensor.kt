@@ -16,11 +16,16 @@ import org.afferfree.client.AfferFree
 private const val CALLBACK = "com.onepeloton.workoutservices.metrics.IMetricsServiceCallback"
 
 @Suppress("DEPRECATION")
-internal fun Any?.field(key: String): Any? = when (this) {
-    is Map<*, *> -> this[key]
-    is Bundle -> get(key)
-    else -> null
-}
+internal fun Any?.field(key: String): Any? = runCatching {
+    when (this) {
+        is Map<*, *> -> this[key]
+        is Bundle -> {
+            this.classLoader = MetricsCallback::class.java.classLoader
+            get(key)
+        }
+        else -> null
+    }
+}.getOrNull()
 
 internal fun bikeMetrics(metrics: Any): BikeTelemetrySample? {
     fun current(key: String) = (metrics.field(key).field("current") as? Number)?.toFloat()
@@ -56,9 +61,9 @@ internal class MetricsSensor : EquipmentReader() {
                 waitingReason = "Invalid bike data"
                 return
             }
-        } catch (_: RuntimeException) {
+        } catch (e: Throwable) {
             // A firmware-specific Parcelable can make even unrelated Bundle fields unreadable.
-            waitingReason = "Unreadable data"
+            waitingReason = "Unreadable data (${e.javaClass.simpleName})"
             return
         }
         samples.tryEmit(sample)
@@ -68,8 +73,13 @@ internal class MetricsSensor : EquipmentReader() {
     }
 }
 
-internal fun Parcel.metricsEvent(): Bundle? =
-    if (readInt() != 0) readBundle(MetricsCallback::class.java.classLoader) else null
+internal fun Parcel.metricsEvent(): Bundle? = runCatching {
+    if (readInt() != 0) {
+        val bundle = readBundle(MetricsCallback::class.java.classLoader)
+        bundle?.classLoader = MetricsCallback::class.java.classLoader
+        bundle
+    } else null
+}.getOrNull()
 
 internal class MetricsCallback(@Volatile private var receive: ((Parcel) -> Unit)?) : Binder() {
     init { attachInterface(null, CALLBACK) }
