@@ -691,7 +691,7 @@ class OverlaySensorViewModel(
                     val graph = metric.graph ?: continue
                     graph.add(metric.pendingGraphPoint)
                     if (graph.size > GraphMaxDataPoints) {
-                        graph.removeFirst()
+                        graph.removeAt(0)
                     }
                 }
             }

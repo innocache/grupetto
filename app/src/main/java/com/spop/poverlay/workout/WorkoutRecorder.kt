@@ -101,6 +101,7 @@ class WorkoutRecorder(
             isAutoPaused = false
             zeroCadenceDurationSec = 0
             setWorkoutState(WorkoutState.Recording, "User resumed recording")
+            startSamplingJob()
         }
     }
 
