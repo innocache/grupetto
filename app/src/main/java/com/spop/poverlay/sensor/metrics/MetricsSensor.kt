@@ -73,13 +73,13 @@ internal class MetricsSensor : EquipmentReader() {
     }
 }
 
-internal fun Parcel.metricsEvent(): Bundle? = runCatching {
+internal fun Parcel.metricsEvent(): Bundle? {
     if (readInt() != 0) {
         val bundle = readBundle(MetricsCallback::class.java.classLoader)
         bundle?.classLoader = MetricsCallback::class.java.classLoader
         bundle
     } else null
-}.getOrNull()
+}
 
 internal class MetricsCallback(@Volatile private var receive: ((Parcel) -> Unit)?) : Binder() {
     init { attachInterface(null, CALLBACK) }
