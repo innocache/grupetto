@@ -18,8 +18,8 @@ android {
         applicationId "com.spop.poverlay"
         minSdk 26
         targetSdk 34
-        versionCode 92
-        versionName "v0.0.7"
+        versionCode 93
+        versionName "v0.0.8"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
