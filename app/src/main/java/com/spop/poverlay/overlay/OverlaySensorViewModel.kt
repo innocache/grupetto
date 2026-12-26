@@ -289,7 +289,10 @@ class OverlaySensorViewModel(
     val avgCadence = mutableAvgCadence.asStateFlow()
     val avgHeartRate = mutableAvgHeartRate.asStateFlow()
 
-    val workoutRecorder = com.spop.poverlay.workout.WorkoutRecorder(this)
+    val workoutRecorder = com.spop.poverlay.workout.WorkoutRecorder(
+        scope = this,
+        bufferFile = java.io.File(application.filesDir, "active_workout_buffer.csv")
+    )
     val workoutRepository = com.spop.poverlay.workout.WorkoutRepository(application)
 
     private val mutableCompletedWorkoutSummary = MutableStateFlow<com.spop.poverlay.workout.WorkoutSummary?>(null)
