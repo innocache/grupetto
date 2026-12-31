@@ -26,22 +26,43 @@ internal class SensorDataSensor(binder: IBinder) : EquipmentReader(), AutoClosea
 
     /** Poll locally instead of registering repeating commands that could outlive Grupetto. */
     suspend fun run() {
+        var pipeline = true
         while (currentCoroutineContext().isActive) {
-            val cadence = client.read(SensorDataRead.Cadence)
-            delay(100)
-            val power = client.read(SensorDataRead.Power)
-            delay(100)
-            val resistance = client.read(SensorDataRead.Resistance)
+            val values = if (pipeline) {
+                client.readAll(RoundReads)
+            } else {
+                listOf(
+                    client.read(SensorDataRead.Cadence),
+                    client.read(SensorDataRead.Power),
+                    client.read(SensorDataRead.Resistance),
+                )
+            }
+            val cadence = values[0]
+            val power = values[1]
+            val resistance = values[2]
             // A stream of partial replies must not keep a broken provider selected.
             if (cadence != null && power != null && resistance != null) {
+                pipeline = true
                 mutableCadence.emit(cadence)
                 mutablePower.emit(power)
                 mutableResistance.emit(resistance)
                 publishFrame { bikeFrame(AfferFree.SENSOR_DATA, power, cadence.roundToInt(), resistance.roundToInt()) }
+            } else {
+                // Fall back to sequential reads after a lost or invalid reply until a full round succeeds.
+                pipeline = false
             }
-            delay(100)
+            delay(PollIntervalMillis)
         }
     }
 
     override fun close() = client.close()
+
+    private companion object {
+        private const val PollIntervalMillis = 50L
+        private val RoundReads = listOf(
+            SensorDataRead.Cadence,
+            SensorDataRead.Power,
+            SensorDataRead.Resistance,
+        )
+    }
 }

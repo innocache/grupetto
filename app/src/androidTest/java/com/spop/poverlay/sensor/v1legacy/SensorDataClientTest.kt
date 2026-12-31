@@ -146,4 +146,26 @@ class SensorDataClientTest {
             }
         }
     }
+
+    @Test
+    fun pipelinedReadAllCorrelatesOutOfOrderReplies() = runBlocking {
+        Service().use { service ->
+            SensorDataClient(service.binder).use { client ->
+                val result = async {
+                    client.readAll(listOf(SensorDataRead.Cadence, SensorDataRead.Power, SensorDataRead.Resistance))
+                }
+                val cadenceReq = service.next()
+                val powerReq = service.next()
+                val resistanceReq = service.next()
+                assertEquals("F5,41,36,F6", cadenceReq.command)
+                assertEquals("F5,44,39,F6", powerReq.command)
+                assertEquals("F5,49,3E,F6", resistanceReq.command)
+                // Reply out of order to verify ID correlation across pipelined requests.
+                resistanceReq.reply("F1 49 03 31 33 30 D1 F6")
+                cadenceReq.reply("F1 41 03 30 30 30 C5 F6")
+                powerReq.reply("F1 44 05 35 30 35 32 30 36 F6")
+                assertEquals(listOf(0f, 250.5f, 31f), result.await())
+            }
+        }
+    }
 }

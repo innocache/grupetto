@@ -24,6 +24,7 @@ import com.spop.poverlay.sensor.metrics.TreadMetricsResult
 import com.spop.poverlay.sensor.metrics.WorkoutMetrics
 import com.spop.poverlay.sensor.power.DisplayPowerSource
 import com.spop.poverlay.sensor.power.PowerDisplay
+import com.spop.poverlay.sensor.v1legacy.SensorDataSensor
 import com.spop.poverlay.sensor.v1new.V1BikeService
 import com.spop.poverlay.sensor.v1new.V1ServiceCandidate
 import com.spop.poverlay.sensor.v1new.discoverV1BikeServices
@@ -858,7 +859,7 @@ internal class EquipmentSensorInterface(
     override val resistance = active.flatMapLatest {
         when {
             it == null -> flowOf(0f)
-            flatiron != null || it is AfferFreeSensorInterface || it is MetricsSensor || deviceType == DeviceType.Tread -> it.resistance
+            flatiron != null || it is AfferFreeSensorInterface || it is MetricsSensor || it is SensorDataSensor || deviceType == DeviceType.Tread -> it.resistance
             else -> it.resistance.windowed(3, 1, true) { readings -> readings.min() }
         }
     }
